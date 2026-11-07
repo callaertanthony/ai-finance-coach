@@ -71,6 +71,12 @@ function QuestionsTab() {
   );
 }
 
+/** The transactions page filtered on the merchant a question is about (a question without one opens the whole list). */
+function txLink(x: Question): string {
+  const merchant = x.question_msg?.params?.merchant;
+  return typeof merchant === "string" && merchant ? `/transactions?${new URLSearchParams({ merchant })}` : "/transactions";
+}
+
 function QuestionCard({ x }: { x: Question }) {
   const { t } = useTranslation("memory");
   useServerText();
@@ -94,7 +100,9 @@ function QuestionCard({ x }: { x: Question }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button variant="primary" size="sm" onClick={() => setOpen(true)}>{t("questions.answer")}</Button>
           {target?.startsWith("liabilities/") && <Link to="/wealth" className="text-sm text-accent hover:underline">{t("questions.fillLoan")}</Link>}
-          {target === "categorization.yaml" && <Link to="/transactions" className="text-sm text-accent hover:underline">{t("questions.openTransactions")}</Link>}
+          {target === "categorization.yaml" && (x.question_msg?.code === "question.peopleHeldBack"
+            ? <Link to="/review?people=1" className="text-sm text-accent hover:underline">{t("questions.reviewPeople")}</Link>
+            : <Link to={txLink(x)} className="text-sm text-accent hover:underline">{t("questions.openTransactions")}</Link>)}
           <span className="ml-auto flex items-center gap-1.5"><Input aria-label={t("questions.reason")} placeholder={t("questions.reason")} value={why} onChange={(e) => setWhy(e.target.value)} className="!min-h-8 w-40 !text-[13px]" /><Button size="sm" variant="ghost" busy={dis.isPending} onClick={() => dis.mutate(undefined as never)}><X className="size-3.5" aria-hidden /> {t("questions.dismiss")}</Button></span>
         </div>
       )}

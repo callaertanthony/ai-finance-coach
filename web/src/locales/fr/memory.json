@@ -42,7 +42,8 @@
     "answerPlaceholder": "Votre réponse, avec vos propres mots",
     "cancel": "Annuler",
     "record": "Enregistrer la réponse",
-    "reopen": "Rouvrir"
+    "reopen": "Rouvrir",
+    "reviewPeople": "Revoir ces contreparties"
   },
   "proposals": {
     "empty": "Aucune proposition en attente",

@@ -503,6 +503,20 @@ def test_review_queue_confirm_and_correct(ctx):
     assert ctx.get("/review", limit=1).json()["items"].__len__() <= 1
 
 
+def test_review_people_filter_lists_what_the_people_question_counts(ctx):
+    from coach.memory.qgen import merchant_questions
+    with ctx.state.write() as con:
+        add_tx(con, "fo", "p1", "2026-09-20", -400.0, "MARIE DUPONT", "transfer_out")
+        add_tx(con, "fo", "p2", "2026-09-21", -300.0, "PAYPAL *JEANNOT", "card")
+    with ctx.state.heavy() as con:
+        held = [q for q in merchant_questions(con, ctx.cfg, ctx.state.store, TODAY, 0, 50) if q.key == "held-back:people"][0]
+    people = ctx.get("/review", people="true").json()
+    keys = {i["key"] for i in people["items"]}
+    assert {"MARIE DUPONT", "PAYPAL *JEANNOT"} <= keys and "FRESH MARKET" not in keys
+    assert people["total"] == held.evidence["counterparties"]
+    assert "FRESH MARKET" in {i["key"] for i in ctx.get("/review").json()["items"]}
+
+
 def test_review_correct_and_knn_labels_cannot_be_confirmed(ctx):
     with ctx.state.write() as con:
         add_tx(con, "fo", "kn1", "2026-09-20", -60.0, "WEIRD SHOP", "card")

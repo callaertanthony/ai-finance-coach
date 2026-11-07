@@ -18,6 +18,12 @@ const questions = [
     question: "The outstanding capital of home-loan dates from 2026-01-15: what is it now?",
     question_msg: { code: "question.outstandingStale", params: { id: "home-loan", as_of_date: "2026-01-15" }, text: "The outstanding capital of home-loan dates from 2026-01-15: what is it now?" } },
   { id: "q-custom-1", status: "open", topic: "Cars", origin: "coach", evidence: {}, question: "Is the car insured by the employer?" },
+  { id: "q-merchant-1", status: "open", topic: "Categorization", topic_code: "categorization", origin: "generated", evidence: { payments: 9 },
+    suggested_target: { file: "categorization.yaml" }, question: "What is GARDEN SHOP & CO? 9 payments",
+    question_msg: { code: "question.merchant", params: { merchant: "GARDEN SHOP & CO", count: 9 }, text: "What is GARDEN SHOP & CO? 9 payments" } },
+  { id: "q-people-1", status: "open", topic: "Categorization", topic_code: "categorization", origin: "generated", evidence: { counterparties: 3 },
+    suggested_target: { file: "categorization.yaml" }, question: "3 counterparties may be people",
+    question_msg: { code: "question.peopleHeldBack", params: { count: 3 }, text: "3 counterparties may be people" } },
 ];
 let calls: { url: string; init?: RequestInit }[];
 beforeEach(() => {
@@ -135,5 +141,18 @@ describe("open questions", () => {
     expect(screen.getByText("Is the car insured by the employer?")).toBeInTheDocument();
     expect(screen.getByText("Cars")).toBeInTheDocument();
     await setLanguage("en", { persist: false });
+  });
+
+  it("opens the transactions of the merchant a question is about", async () => {
+    renderApp(<Memory />, "/memory?tab=questions");
+    expect(await screen.findByText(/GARDEN SHOP & CO/)).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Open transactions" });
+    expect(link).toHaveAttribute("href", "/transactions?merchant=GARDEN+SHOP+%26+CO");
+  });
+
+  it("sends the people question to the review list of those counterparties", async () => {
+    renderApp(<Memory />, "/memory?tab=questions");
+    expect(await screen.findByText(/3 counterparties may be people/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review these counterparties" })).toHaveAttribute("href", "/review?people=1");
   });
 });

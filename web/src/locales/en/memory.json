@@ -42,7 +42,8 @@
     "answerPlaceholder": "Your answer, in your own words",
     "cancel": "Cancel",
     "record": "Record answer",
-    "reopen": "Reopen"
+    "reopen": "Reopen",
+    "reviewPeople": "Review these counterparties"
   },
   "proposals": {
     "empty": "No pending proposal",
