@@ -97,6 +97,8 @@ def test_cashflow_averages_forecast(ctx):
     assert cf["household"]["months"] and cf["by_owner"] == {} and "coverage" in cf
     assert all(isinstance(m["income"], str) for m in cf["household"]["months"])             # money never a float
     assert ctx.get("/analytics/cashflow", months=3, by="owner").json()["by_owner"]
+    everything = ctx.get("/analytics/cashflow", months=600).json()["household"]["months"]   # the web's "All": from the first data
+    assert len(everything) >= len(cf["household"]["months"]) and len(everything) < 600
     av = ctx.get("/analytics/averages").json()
     assert av["window_months"] == 12 and any(c["category"] == "food.groceries" for c in av["categories"])
     mc = ctx.get("/analytics/month-categories", month="2026-09").json()
