@@ -402,6 +402,22 @@ def test_merchant_fix_reports_what_it_cannot_change(ctx):
     assert pv["warnings_msg"] == [{"code": "categoryEdit.keptByOverride", "params": {"count": 1}, "text": pv["warnings"][0]}]
 
 
+def test_merchant_fix_blocked_by_type_rule_points_to_memory(ctx):
+    # a person-to-person transfer is categorised by its kind of operation, which beats a merchant label: only a memory
+    # annotation changes it, so the warning must say so
+    with ctx.state.write() as con:
+        for i in range(2):
+            add_tx(con, "ce", f"nanny{i}", f"2026-0{i + 7}-05", -500.0, "VIR SEPA NANNY ZED", "person_transfer_out")
+        con.commit()
+    pv = ctx.post("/transactions/category", {"tx_key": "nanny0", "category": "kids.childcare", "scope": "merchant"}, dry_run=True).json()
+    assert pv["affected"]["count"] == 0 and pv["affected"]["blocked"][0]["kind"] == "type_rule", pv
+    assert "memory annotation" in pv["warnings"][0]
+    assert pv["warnings_msg"][0]["code"] == "categoryEdit.keptByTypeRule"
+    mem = ctx.post("/transactions/category", {"tx_key": "nanny0", "category": "kids.childcare", "scope": "memory", "match": "merchant"},
+                   dry_run=True).json()
+    assert mem["affected"]["count"] == 2
+
+
 def test_category_fix_memory_annotation_preview_and_write(ctx):
     body = {"tx_key": "fm0", "category": "food.restaurants", "scope": "memory", "match": "merchant", "note": "it is a deli"}
     pv = ctx.post("/transactions/category", body, dry_run=True).json()
