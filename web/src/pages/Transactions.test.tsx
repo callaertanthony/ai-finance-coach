@@ -58,6 +58,18 @@ describe("Transactions page", () => {
     expect(screen.getByRole("button", { name: /export csv/i })).toBeEnabled();
   });
 
+  it("hides internal transfers unless the URL asks for them", async () => {
+    const sent = () => new URL(urls.filter((u) => u.startsWith("/api/v1/transactions?")).at(-1)!, "http://x").searchParams.get("exclude_transfers");
+    const first = renderApp(<Transactions />, "/transactions");
+    await screen.findByText("Whatnot");
+    expect(sent()).toBe("true");
+    first.unmount();
+    urls.length = 0;
+    renderApp(<Transactions />, "/transactions?exclude_transfers=false");
+    await screen.findByText("Whatnot");
+    expect(sent()).toBe("false");
+  });
+
   it("searches after a pause and sends the text", async () => {
     renderApp(<Transactions />, "/transactions");
     await screen.findByText("Whatnot");

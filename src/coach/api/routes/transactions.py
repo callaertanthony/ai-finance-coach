@@ -105,7 +105,7 @@ def _select(ds, f: TxFilter) -> list:
         if cats or groups:
             if t.category not in cats and t.category.split(".")[0] not in groups:
                 continue
-        if f.exclude_transfers and R and t.category.startswith("transfer."):
+        if f.exclude_transfers and t.category == "transfer.internal":
             continue
         if f.direction == "in" and t.amount_c <= 0 or f.direction == "out" and t.amount_c >= 0:
             continue

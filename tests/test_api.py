@@ -332,7 +332,11 @@ def test_transaction_list_filters_totals_pagination(ctx):
     assert all(i["entity"] == "Streambox" for i in ctx.get("/transactions", entity="Streambox").json()["items"])
     asc = ctx.get("/transactions", sort="amount_desc", limit=3).json()["items"]
     assert abs(float(asc[0]["amount"])) >= abs(float(asc[1]["amount"]))
-    assert not any(i["category"].startswith("transfer.") for i in ctx.get("/transactions", exclude_transfers=True, limit=500).json()["items"])
+    shown = {i["category"] for i in ctx.get("/transactions", exclude_transfers=True, limit=500).json()["items"]}
+    assert "transfer.internal" not in shown
+    ctx.post("/transactions/category", {"tx_key": "fm0", "category": "transfer.to_people", "scope": "transaction"})
+    shown = {i["category"] for i in ctx.get("/transactions", exclude_transfers=True, limit=500).json()["items"]}
+    assert "transfer.to_people" in shown  # only own-account transfers are hidden, not money sent to people
     assert ctx.get("/transactions", amount_min="abc").json()["error"]["code"] == "bad_amount"
     assert ctx.get("/transactions", sort="whatever").status_code == 422
 

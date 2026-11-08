@@ -50,8 +50,9 @@ export default function Transactions() {
     const v = sp.get(k);
     if (v) f[k] = v;
   });
+  f.exclude_transfers ??= "true"; // internal transfers are hidden unless the URL says exclude_transfers=false
   const apiParams = { ...scope, ...f } as Record<string, unknown>; // the person switch applies unless the page filter says otherwise
-  const nFilters = Object.keys(f).filter((k) => !["q", "sort"].includes(k)).length;
+  const nFilters = Object.keys(f).filter((k) => !["q", "sort"].includes(k) && !(k === "exclude_transfers" && f[k] === "true")).length;
 
   const set = (patch: Record<string, string>) => {
     const next = new URLSearchParams(sp);
@@ -184,7 +185,7 @@ export default function Transactions() {
               )}
             </Field>
             <label className="flex min-h-10 items-center gap-2 self-end text-sm">
-              <input type="checkbox" checked={f.exclude_transfers === "true"} onChange={(e) => set({ exclude_transfers: e.target.checked ? "true" : "" })} /> {t("filter.hideTransfers")}
+              <input type="checkbox" checked={f.exclude_transfers === "true"} onChange={(e) => set({ exclude_transfers: e.target.checked ? "" : "false" })} /> {t("filter.hideTransfers")}
             </label>
             <Field label={t("filter.sort")}>
               {(id) => (
