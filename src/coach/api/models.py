@@ -78,6 +78,7 @@ class TxTotals(BaseModel):
     sum: Money
     income: Money
     outflow: Money
+    spending: Money                     # the cash flow's spending: net of refunds, no transfers / income / savings
     by_category: list[CategoryTotal]
 
 

@@ -15,6 +15,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from coach.analytics.common import money_str, parse_money, to_cents
+from coach.analytics.dataset import is_spending
 from coach.api import views
 from coach.api.deps import get_member_snapshot, get_snapshot, get_state, page_params
 from coach.api.errors import ApiError
@@ -154,7 +155,10 @@ def _totals(txs) -> dict:
         c[0] += 1
         c[1] += t.amount_c
     cats = [{"category": k, "count": n, "sum": money_str(s)} for k, (n, s) in sorted(by.items(), key=lambda kv: kv[1][1])]
-    return {"count": len(txs), "sum": money_str(inc + out), "income": money_str(inc), "outflow": money_str(out), "by_category": cats}
+    # the cash flow's spending (coach.analytics.cashflow): spending categories net of refunds; transfers, income, savings left out
+    spent = -sum(t.amount_c for t in txs if not t.is_saved and (is_spending(t.category) or t.category == "income.refund"))
+    return {"count": len(txs), "sum": money_str(inc + out), "income": money_str(inc), "outflow": money_str(out),
+            "spending": money_str(spent), "by_category": cats}
 
 
 @router.get("/transactions", response_model=TxList, summary="Filtered transactions with the totals of the whole filtered set")

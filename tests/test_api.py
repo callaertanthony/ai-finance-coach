@@ -312,6 +312,17 @@ def test_transaction_totals_by_category_cover_the_whole_filtered_set(ctx):
         ("food.groceries", g["total"], g["totals"]["sum"])]
 
 
+def test_transaction_totals_spent_is_spending_net_of_refunds_like_the_cash_flow():
+    # "Out" counts every payment; "Spent" is the cash flow's spending: refunds deducted, transfers, income and savings left out
+    from anhelpers import tx
+    from coach.api.routes.transactions import _totals
+    rows = [tx("2026-05-02", -100, "food.groceries"), tx("2026-05-03", 30, "food.groceries"),
+            tx("2026-05-04", 5, "income.refund"), tx("2026-05-05", -200, "transfer.to_people"),
+            tx("2026-05-06", -50, "other.misc", tags=("savings",)), tx("2026-05-07", 2000, "income.salary")]
+    t = _totals(rows)
+    assert t["outflow"] == "-350.00" and t["spending"] == "65.00"
+
+
 def test_transaction_list_filters_totals_pagination(ctx):
     d = ctx.get("/transactions", limit=5).json()
     assert d["limit"] == 5 and len(d["items"]) == 5 and d["next_offset"] == 5 and d["total"] > 100

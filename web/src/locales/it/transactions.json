@@ -44,7 +44,9 @@
     "matching": "Corrispondenti",
     "net": "Saldo",
     "in": "Entrate",
-    "out": "Uscite"
+    "out": "Uscite",
+    "spent": "Speso",
+    "spentHint": "Spese al netto dei rimborsi: esclusi trasferimenti, entrate e risparmi"
   },
   "emptyTitle": "Nessuna transazione corrisponde",
   "emptyBody": "Prova a togliere un filtro.",

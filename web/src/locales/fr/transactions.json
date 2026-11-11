@@ -44,7 +44,9 @@
     "matching": "Correspondantes",
     "net": "Solde",
     "in": "Entrées",
-    "out": "Sorties"
+    "out": "Sorties",
+    "spent": "Dépensé",
+    "spentHint": "Dépenses moins les remboursements : virements, revenus et épargne exclus"
   },
   "emptyTitle": "Aucune transaction ne correspond",
   "emptyBody": "Essayez de retirer un filtre.",

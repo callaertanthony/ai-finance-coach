@@ -206,11 +206,12 @@ export default function Transactions() {
       )}
 
       {totals && (
-        <div className="mb-3 grid grid-cols-2 gap-x-6 gap-y-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm sm:grid-cols-4" aria-live="polite">
+        <div className="mb-3 grid grid-cols-2 gap-x-6 gap-y-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm sm:grid-cols-5" aria-live="polite">
           <div><span className="text-muted">{t("totals.matching")}</span> <b className="num">{fmtNumber(totals.count)}</b></div>
           <div><span className="text-muted">{t("totals.net")}</span> <Money v={totals.sum} signed colored className="font-semibold" /></div>
           <div><span className="text-muted">{t("totals.in")}</span> <Money v={totals.income} colored className="font-semibold" /></div>
           <div><span className="text-muted">{t("totals.out")}</span> <Money v={totals.outflow} colored className="font-semibold" /></div>
+          <div title={t("totals.spentHint")}><span className="text-muted">{t("totals.spent")}</span> <Money v={totals.spending} className="font-semibold" /></div>
         </div>
       )}
       {totals && totals.by_category.length > 1 && (

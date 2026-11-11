@@ -37,7 +37,7 @@ describe("Transactions page", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       urls.push(url);
       const body = url.includes("/transactions")
-        ? { items: [tx({})], totals: { count: 1, sum: "-29.54", income: "0.00", outflow: "-29.54", by_category: [{ category: "shopping.marketplace", count: 1, sum: "-29.54" }] }, limit: 60, offset: 0, total: 1, next_offset: null }
+        ? { items: [tx({})], totals: { count: 1, sum: "-29.54", income: "0.00", outflow: "-29.54", spending: "12.00", by_category: [{ category: "shopping.marketplace", count: 1, sum: "-29.54" }] }, limit: 60, offset: 0, total: 1, next_offset: null }
         : url.includes("/meta/filters") ? { accounts: [], owners: [], members: [], purposes: [], tags: [], sources: [], events: [], groups: [], today: "2026-10-04" }
         : url.includes("/meta/taxonomy") ? { groups: [] } : {};
       return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -49,6 +49,7 @@ describe("Transactions page", () => {
     renderApp(<Transactions />, "/transactions?category=food.groceries&date_from=2026-01-01&tag=one_off");
     await screen.findByText("Whatnot");
     expect(screen.getByText("Matching").parentElement).toHaveTextContent("1");
+    expect(screen.getByText("Spent").parentElement).toHaveTextContent(/12,00/);
     const call = urls.find((u) => u.startsWith("/api/v1/transactions?"))!;
     const p = new URL(call, "http://x").searchParams;
     expect(p.get("category")).toBe("food.groceries");

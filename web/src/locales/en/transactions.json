@@ -44,7 +44,9 @@
     "matching": "Matching",
     "net": "Net",
     "in": "In",
-    "out": "Out"
+    "out": "Out",
+    "spent": "Spent",
+    "spentHint": "Spending net of refunds: transfers, income and savings are left out"
   },
   "emptyTitle": "No transaction matches",
   "emptyBody": "Try removing a filter.",
