@@ -55,5 +55,12 @@
     "transfer": "transfer",
     "attributedTo": "Attributed to",
     "split": "split"
+  },
+  "byCategory": {
+    "title": "By category",
+    "spending": "Spending",
+    "moneyIn": "Money in",
+    "count_one": "{{count}} payment",
+    "count_other": "{{count}} payments"
   }
 }

@@ -55,5 +55,13 @@
     "transfer": "bonifico",
     "attributedTo": "Attribuita a",
     "split": "suddivisa"
+  },
+  "byCategory": {
+    "title": "Per categoria",
+    "spending": "Spese",
+    "moneyIn": "Entrate",
+    "count_one": "{{count}} operazione",
+    "count_many": "{{count}} operazioni",
+    "count_other": "{{count}} operazioni"
   }
 }

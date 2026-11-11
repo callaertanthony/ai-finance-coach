@@ -55,5 +55,13 @@
     "transfer": "virement",
     "attributedTo": "Attribuée à",
     "split": "ventilée"
+  },
+  "byCategory": {
+    "title": "Par catégorie",
+    "spending": "Dépenses",
+    "moneyIn": "Entrées",
+    "count_one": "{{count}} opération",
+    "count_many": "{{count}} opérations",
+    "count_other": "{{count}} opérations"
   }
 }

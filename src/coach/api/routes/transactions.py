@@ -148,7 +148,13 @@ def _item(ds, t, flags) -> dict:
 def _totals(txs) -> dict:
     inc = sum(t.amount_c for t in txs if t.amount_c > 0)
     out = sum(t.amount_c for t in txs if t.amount_c < 0)
-    return {"count": len(txs), "sum": money_str(inc + out), "income": money_str(inc), "outflow": money_str(out)}
+    by: dict[str, list[int]] = {}
+    for t in txs:
+        c = by.setdefault(t.category, [0, 0])
+        c[0] += 1
+        c[1] += t.amount_c
+    cats = [{"category": k, "count": n, "sum": money_str(s)} for k, (n, s) in sorted(by.items(), key=lambda kv: kv[1][1])]
+    return {"count": len(txs), "sum": money_str(inc + out), "income": money_str(inc), "outflow": money_str(out), "by_category": cats}
 
 
 @router.get("/transactions", response_model=TxList, summary="Filtered transactions with the totals of the whole filtered set")

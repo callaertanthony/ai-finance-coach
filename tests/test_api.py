@@ -300,6 +300,18 @@ def test_net_worth_complete_when_everything_is_known(ctx):
 
 # ====================================================================== transactions
 
+def test_transaction_totals_by_category_cover_the_whole_filtered_set(ctx):
+    # the per-category breakdown sums every filtered transaction (not only the page), net of refunds, biggest spending first
+    d = ctx.get("/transactions", limit=5, date_from="2026-01-01", date_to="2026-03-31").json()
+    by = d["totals"]["by_category"]
+    assert sum(c["count"] for c in by) == d["total"] > 5
+    assert f"{sum(float(c['sum']) for c in by):.2f}" == d["totals"]["sum"]
+    assert [float(c["sum"]) for c in by] == sorted(float(c["sum"]) for c in by)
+    g = ctx.get("/transactions", category="food.groceries", date_from="2026-01-01", date_to="2026-03-31").json()
+    assert [(c["category"], c["count"], c["sum"]) for c in g["totals"]["by_category"]] == [
+        ("food.groceries", g["total"], g["totals"]["sum"])]
+
+
 def test_transaction_list_filters_totals_pagination(ctx):
     d = ctx.get("/transactions", limit=5).json()
     assert d["limit"] == 5 and len(d["items"]) == 5 and d["next_offset"] == 5 and d["total"] > 100

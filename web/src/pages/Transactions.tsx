@@ -4,17 +4,18 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
 import { Download, Filter, Search, X } from "lucide-react";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Money, PageHeader, Select, Skeleton, Spinner } from "@/components/ui";
+import { Badge, Button, Card, Disclosure, EmptyState, ErrorState, Field, Input, Money, PageHeader, Select, Skeleton, Spinner } from "@/components/ui";
+import { ShareBar } from "@/components/charts";
 import { CategoryPicker } from "@/components/CategoryPicker";
 import { TxPanel } from "@/components/TxPanel";
 import { useFilters } from "@/api/hooks";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { useScope } from "@/lib/app";
-import { catLabel, fmtDate, fmtMoney, fmtNumber, getLocale } from "@/lib/format";
+import { catLabel, fmtDate, fmtMoney, fmtNumber, getLocale, parseMoney } from "@/lib/format";
 import { purposeLabel } from "@/i18n/server";
 import { cn, debounce, download } from "@/lib/utils";
-import type { TxItem, TxList } from "@/api/types";
+import type { CategoryTotal, TxItem, TxList } from "@/api/types";
 
 const PAGE = 60;
 const KEYS = ["q", "date_from", "date_to", "account", "owner", "purpose", "category", "group", "merchant", "entity", "amount_min", "amount_max", "direction", "tag", "source", "event", "exclude_transfers", "sort"] as const;
@@ -212,6 +213,13 @@ export default function Transactions() {
           <div><span className="text-muted">{t("totals.out")}</span> <Money v={totals.outflow} colored className="font-semibold" /></div>
         </div>
       )}
+      {totals && totals.by_category.length > 1 && (
+        <div className="mb-3">
+          <Disclosure defaultOpen={!!f.date_from} summary={t("byCategory.title")}>
+            <ByCategory rows={totals.by_category} onPick={(c) => set({ category: c, group: "" })} />
+          </Disclosure>
+        </div>
+      )}
 
       {q.isPending ? (
         <div className="grid gap-2" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
@@ -230,6 +238,31 @@ export default function Transactions() {
       <TxPanel txKey={txKey} onClose={() => set({ tx: "" })} />
     </>
   );
+}
+
+/** The filtered set per category, as the server summed it: spending (net of refunds) biggest first, then money in. */
+export function ByCategory({ rows, onPick }: { rows: CategoryTotal[]; onPick: (category: string) => void }) {
+  const { t } = useTranslation("transactions");
+  const spend = rows.filter((r) => (parseMoney(r.sum) ?? 0) < 0);
+  const income = rows.filter((r) => (parseMoney(r.sum) ?? 0) > 0).reverse();
+  const max = Math.max(...rows.map((r) => Math.abs(parseMoney(r.sum) ?? 0)), 1);
+  const list = (label: string, items: CategoryTotal[]) => items.length > 0 && (
+    <div>
+      <h3 className="mb-1 text-xs font-medium text-muted">{label}</h3>
+      <ul aria-label={label} className="grid gap-1">
+        {items.map((r) => (
+          <li key={r.category}>
+            <button type="button" onClick={() => onPick(r.category)} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2">
+              <span className="text-sm font-medium">{catLabel(r.category)} <span className="text-xs font-normal text-faint">{t("byCategory.count", { count: r.count })}</span></span>
+              <Money v={r.sum} colored className="text-sm font-semibold" />
+              <span className="col-span-2"><ShareBar value={Math.abs(parseMoney(r.sum) ?? 0)} max={max} /></span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  return <div className="grid gap-4 md:grid-cols-2">{list(t("byCategory.spending"), spend)}{list(t("byCategory.moneyIn"), income)}</div>;
 }
 
 export function TxTable({ items, onOpen, personName }: { items: TxItem[]; onOpen: (key: string) => void; personName?: (id: string) => string }) {
