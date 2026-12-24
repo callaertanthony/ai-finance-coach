@@ -35,7 +35,7 @@ export const useForecast = (days = 90) => useScoped<T.Forecast>("/analytics/fore
 export const useBudgets = () => useScoped<T.BudgetStatus>("/budgets");
 export const useInsights = () => useScoped<T.Insights>("/insights");
 export const useQuestions = (status = "open") => useGet<T.Questions>("/questions", { status });
-export const useProposals = () => useGet<{ proposals: T.Proposal[] }>("/proposals", { status: "pending" });
+export const useProposals = () => useGet<{ proposals: T.Proposal[]; accept_enabled: boolean }>("/proposals", { status: "pending" });
 export const useConnections = () => useGet<T.Connections>("/connections");
 export const useImportProfiles = () => useGet<{ profiles: T.ImportProfile[] }>("/connections/import/profiles");
 

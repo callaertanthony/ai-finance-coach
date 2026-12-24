@@ -75,6 +75,7 @@ no secret value is ever printed). `coach schedule run` runs it weekly as a warn-
 | repository | `.gitignore` covers `data/`, `memory/` personal files, `config.toml`, `*.pem`, `backups/`, `*.bak`, `ui-*.json`, `.env*`, databases, exports | a core path uncovered = critical; others = warn |
 | repository | secret-looking strings in the working tree (no git needed; `data`, `memory`, `backups`, `.venv`, `node_modules`, build output skipped): PEM private keys, API key formats, JWTs, high-entropy values assigned to secret-like names; `path:line` and the kind only | known formats = critical; entropy = warn. Mark a documented fixture with the text `allowlist secret` on its line |
 | exposure | `[ui]` bind: loopback, or `allow_remote` + `remote_tls_ack` + `allowed_hosts` | non-loopback without allow_remote, or remote without TLS ack = critical; remote with ack = warn |
+| exposure | `[ui] accept_proposals`: may an adult login accept a memory proposal in the web app | on together with `allow_remote` = warn; on, local only = info |
 | exposure | listening sockets: `lsof -nP -iTCP -sTCP:LISTEN` parsed (read-only; skipped when lsof is missing; not run by the scheduled job) | a coach port on a non-loopback address = critical; another Python listener on a non-loopback address = warn |
 | exposure | MCP server is stdio only (source + `.mcp.json` has no `url` / sse server) | network MCP = critical |
 | exposure | callback server loopback (the redirect URL host); remote redirect URL; TLS key files private | non-local redirect = warn; remote redirect URL set = warn; loose TLS key = critical |
@@ -90,7 +91,8 @@ that every export archive is encrypted.
 
 The file is the user's; the agent does not edit it. It denies (by pattern on the command or the path):
 
-* **Memory integrity**: accepting proposals (`memory accept`, `proposals.accept`), purging history, any edit of `memory/**`, reading or touching
+* **Memory integrity**: accepting proposals (`memory accept`, `proposals.accept`; the web app's optional Accept button (`[ui] accept_proposals`, off by default) is for the human, and the agent
+  cannot reach the app: see *Driving the web app* below), purging history, any edit of `memory/**`, reading or touching
   `.proposals` and `.history.git`, and the proposal key. Rejecting and reverting need a confirmation (ask).
 * **The web app's secrets and state**: reading or editing `ui-session.key`, `ui-state.json`, `ui-login.json`, `ui-revoked.json`, editing `data/**`,
   and the classes of command that would reach the app.

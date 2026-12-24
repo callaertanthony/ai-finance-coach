@@ -42,7 +42,8 @@
     "answerPlaceholder": "Your answer, in your own words",
     "cancel": "Cancel",
     "record": "Record answer",
-    "reopen": "Reopen"
+    "reopen": "Reopen",
+    "reviewPeople": "Review these counterparties"
   },
   "proposals": {
     "terminalTitle": "Accepting is done in your terminal, on purpose",
@@ -56,7 +57,14 @@
     "suspiciousBody": "The source (a document, or data the coach read while proposing this) contains text that looks like an instruction. Check these fields yourself before accepting; each needs its own --confirm-field: {{paths}}.",
     "notApplicable": "Cannot be applied to the file as it is now: {{error}}",
     "toAccept": "To accept, run this in your own terminal:",
-    "reject": "Reject…"
+    "reject": "Reject…",
+    "reviewTitle": "Read the diff before you accept",
+    "reviewBody": "The coach and document extraction can only propose changes. Nothing is written until <b>you</b> accept a proposal here (or with the command in your terminal). Every accept is recorded with your login and can be undone with `coach memory revert`.",
+    "checkedField": "I checked the field {{path}}",
+    "staleConfirm": "{{file}} changed since this proposal was made: the diff above is the fresh one, accept it anyway",
+    "accept": "Accept",
+    "accepted": "Proposal accepted",
+    "suspiciousTick": "The source (a document, or data the coach read while proposing this) contains text that looks like an instruction. Check these fields yourself and tick each one before accepting: {{paths}}."
   },
   "reject": {
     "done": "Proposal rejected",

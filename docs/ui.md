@@ -122,12 +122,15 @@ The app shows your whole financial life. It is local by default and defended in 
    validation, comment preservation, the change history (`coach memory history` shows `ui`). Every write endpoint takes
    `dry_run=true` and returns the diff first. Previews of category fixes are produced by running the real classifier on a
    rolled-back copy of the change, so a preview cannot disagree with the write.
-9. **Accepting proposals and reverting history are terminal-only.** The page lists proposals with their diff, source,
-   suspicious-text warnings and the exact command to run in *your own* terminal (`uv run coach memory accept <id>`, which
-   needs an interactive TTY and a typed confirmation); history entries offer `uv run coach memory revert <id>` the same
-   way. The web API has **no endpoint** to accept (with or without force) or revert, so nothing that reaches the page can
-   write a coach proposal into your memory and no typed code is ever served by the API. The page keeps `reject` (harmless:
-   nothing is written) behind a confirmation dialog.
+9. **Accepting proposals is terminal-only unless you enable it; reverting history always is.** The page lists proposals with their
+   diff, source, suspicious-text warnings and the exact command to run in *your own* terminal (`uv run coach memory accept <id>`,
+   which needs an interactive TTY and a typed confirmation); history entries offer `uv run coach memory revert <id>` the same way
+   (the web API has no revert endpoint). With `[ui] accept_proposals = false` (the default) `POST /proposals/{id}/accept` answers 403 for
+   every login. With `true`, the page gets an **Accept** button for adult logins (a child is always denied): it stays locked until each
+   instruction-like field is ticked (the `--confirm-field` of the CLI) and, when the file changed since the proposal, until that is
+   ticked too (`--force`). There is no second factor: the switch is the safeguard, so think before turning it on with
+   `allow_remote` (`coach security audit` then warns). Every accept is recorded as `ui:<login>`. `reject` (harmless: nothing is
+   written) sits behind a confirmation dialog.
 10. **Sync / connect.** `POST /sync` runs `ingest.sync.sync_all` with `force=False`, so the per-account daily limit applies and
    skipped accounts are reported. Connect / reconnect run the existing `connect_flow` (local HTTPS callback server) in a
    background thread; the page only receives the bank's own login URL. No token, key, private key path or Enable Banking
@@ -335,6 +338,7 @@ view would be wrong. A child login is always narrowed to its own member. Write e
 | `PUT` | `/api/v1/onboarding/household` | Set the country and the privacy declarations (employers, places, schools); `dry_run=true`: preview |
 | `POST` | `/api/v1/onboarding/preferences` | Append coach rules (language, tone, goals, topics to avoid) to preferences.md; `dry_run=true`: preview |
 | `GET` | `/api/v1/proposals` | Memory proposals queued by the coach or by a document extraction, with the terminal command to accept them |
+| `POST` | `/api/v1/proposals/{pid}/accept` | Accept a proposal (`confirm_fields` for flagged fields, `force` for a changed file); 403 unless `[ui] accept_proposals = true` |
 | `POST` | `/api/v1/proposals/{pid}/reject` | Reject a proposal (it is closed, nothing is written). There is deliberately no accept endpoint |
 | `GET` | `/api/v1/connections` | Accounts (IBAN masked), consents (days left), connector health and the sync state |
 | `POST` | `/api/v1/sync` | Sync now (respects the daily limit per account; runs in the background) |
@@ -365,6 +369,7 @@ remote_tls_ack = false    # required with allow_remote: an HTTPS proxy (`tailsca
 allowed_hosts = []        # Host names accepted when allow_remote is true, e.g. ["mac.tailnet.ts.net"] (required then)
 session_hours = 12        # a browser session lasts this long (up to 720)
 key_rotation_days = 30    # the session secret is replaced when older than this
+accept_proposals = false  # true = adult logins can accept a memory proposal in the page (false: only `coach memory accept` in a terminal)
 open_browser = true       # `coach ui` opens your browser on the one-time login link
 passkeys = false          # E16: true = a passkey enrolled from a session can open one (Face ID, Touch ID, a security key)
 sso = "none"              # E16: "authentik" = the proxy's signed token opens a session (with allow_remote + remote_tls_ack + allowed_hosts)

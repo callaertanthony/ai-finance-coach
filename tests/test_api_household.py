@@ -376,6 +376,25 @@ def test_the_audit_records_who_changed_what_and_the_memory_history_the_login(own
     assert owner.get("/household/users").json()["users"][0]["id"] == "mia-kid" or owner.get("/household/users").json()["users"]
 
 
+def test_an_adult_login_accepts_a_proposal_only_when_enabled_and_a_child_never(hh, papa, mia):
+    from coach.memory import proposals as prop_mod
+    store = MemoryStore(hh[1].memory_dir, history=True)
+    ops = [{"op": "create", "value": {"budgets": []}}, {"op": "append", "path": "budgets", "value": {"id": "pb", "category": "food.restaurants", "monthly": 5}}]
+    p = prop_mod.create(store, "budgets.yaml", ops, "a budget", "coach-llm")
+
+    def accept(who):
+        return who.client.post(api(f"/proposals/{p.id}/accept"), json={}, headers={"X-CSRF-Token": who.csrf})
+    for enabled in (False, True):
+        hh[1].ui_accept_proposals = enabled
+        r = accept(mia)
+        assert r.status_code == 403 and r.json()["error"]["code"] != "accept_disabled"          # the child scope refuses first, in both states
+        if not enabled:
+            assert accept(papa).json()["error"]["code"] == "accept_disabled"
+        assert not (hh[1].memory_dir / "budgets.yaml").exists()
+    assert accept(papa).status_code == 200
+    assert papa.get("/memory/history", limit=1).json()["changes"][0]["source"] == "ui:papa"
+
+
 # ---------------------------------------------------------------- the CLI door of a person's link
 
 def test_ui_login_link_user_option_prints_a_link_that_opens_that_person(hh, capsys, monkeypatch):

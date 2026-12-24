@@ -120,7 +120,8 @@ it creates a **proposal**: a sealed, validated diff. The answer shows its id and
 2. Accept it yourself, in your own terminal: `uv run coach memory accept p-...`. The command shows the diff again and asks you to type a
    confirmation.
 
-There is no button to accept a proposal in the web app, on purpose: nothing that reaches the page can write into your memory.
+By default there is no button to accept a proposal in the web app, on purpose: nothing that reaches the page can write into your memory.
+You can turn one on for adult logins ([Memory](memory.md)).
 
 ## Which model answers
 

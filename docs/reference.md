@@ -531,7 +531,7 @@ uv run coach ui                          # http://127.0.0.1:8765/
 * Nothing is calculated in the browser and nothing leaves the machine: no CDN, font, analytics or telemetry.
 * Every memory change goes through the memory store (validated, previewed, recorded as `ui` in the history). Accepting a
   coach proposal and reverting memory are **terminal-only** (`coach memory accept|revert`): the page shows the diff and the
-  command, the API has no endpoint for them.
+  command. The owner can allow adult logins to accept in the page with `[ui] accept_proposals = true` (off by default, `docs/ui.md`).
 * Agents must not call this API (it is for the human at the keyboard).
 * Dev mode with hot reload: `uv run coach ui --dev --no-browser` (prints the login link) and `cd web && pnpm dev` (http://localhost:5173).
 * Try it on realistic data without risk: `uv run coach backup`, `uv run coach restore FILE --to /tmp/scratch`, then run
