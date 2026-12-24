@@ -88,7 +88,8 @@ export interface TxItem {
   /** `date` is the purchase date; a card purchase the bank has not debited yet has `pending` and no `booked_date`. */
   purchase_date?: string; booked_date?: string | null; pending?: boolean;
 }
-export interface TxList { items: TxItem[]; totals: { count: number; sum: Money; income: Money; outflow: Money }; limit: number; offset: number; total: number; next_offset: number | null }
+export interface CategoryTotal { category: string; count: number; sum: Money }
+export interface TxList { items: TxItem[]; totals: { count: number; sum: Money; income: Money; outflow: Money; spending: Money; by_category: CategoryTotal[] }; limit: number; offset: number; total: number; next_offset: number | null }
 /** One step of the decision chain: `step` / `detail` in English, `step_code` (labels.explainStep) and `detail_msg` for the web (i18n step 4d). */
 export interface ExplainStep { step: string; step_code?: string; applies: boolean; detail: string; detail_msg?: ServerMsg | null; category: string | null; source: string | null; decides: boolean }
 export interface TxDetail {
@@ -217,7 +218,7 @@ export interface Questions { questions: Question[]; counts: Record<string, numbe
 export interface Member { id: string; name: string; role: "adult" | "child"; birth_year: number | null; aliases: string[] }
 export interface Proposal {
   id: string; accept_command: string; status: string; created: string; file: string; reason: string; source: string; sealed: boolean; applicable: boolean; error: string | null;
-  diff: string; changes: { op: string; path: string | null; old: unknown; new: unknown; snippet?: string | null; suspicious?: boolean; conflicts_with?: unknown }[]; suspicious_paths: string[];
+  diff: string; changes: { op: string; path: string | null; old: unknown; new: unknown; snippet?: string | null; suspicious?: boolean; conflicts_with?: unknown }[]; suspicious_paths: string[]; stale: boolean;
 }
 export interface MemoryOverview { files: string[]; history_enabled: boolean; counts: Record<string, number>; check: { errors: number; warnings: number; info: number; by_code: Record<string, number> } }
 export interface CheckIssue { level: "error" | "warning" | "info"; code: string; file: string; path: string; message: string; message_msg?: ServerMsg | null; line?: number }

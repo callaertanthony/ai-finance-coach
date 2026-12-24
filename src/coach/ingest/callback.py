@@ -93,6 +93,7 @@ class Outcome:
     success: bool
     message: str
     http_status: int = 200
+    title: str = ""        # page heading; default "Bank connected" / "Connection failed"
 
 
 @dataclass
@@ -118,6 +119,11 @@ PAGE = """<!doctype html><meta charset="utf-8"><title>{title}</title>
 <style>body{{font:16px system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1b1b1b}}
 h1{{font-size:1.4rem}}.ok{{color:#176b2c}}.err{{color:#a1281f}}</style>
 <h1 class="{cls}">{title}</h1><p>{message}</p>"""
+
+
+def page_html(title: str, message: str, ok: bool) -> str:
+    """The small page the browser shows when the bank sends it back (the loopback server and the web app's /callback)."""
+    return PAGE.format(title=html.escape(title), message=html.escape(message), cls="ok" if ok else "err")
 
 
 CONN_SECONDS = 10      # hard cap for one connection (handshake + request), further bounded by the server deadline
@@ -250,8 +256,7 @@ class CallbackServer:
                 pass
 
             def _send(self, status, title, message, ok):
-                body = PAGE.format(title=html.escape(title), message=html.escape(message),
-                                   cls="ok" if ok else "err").encode()
+                body = page_html(title, message, ok).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -272,11 +277,10 @@ class CallbackServer:
                 except Exception as e:
                     outcome = Outcome(True, False, f"{type(e).__name__}: {e}"[:300], 500)
                 if outcome.success:
-                    self._send(200, "Bank connected", outcome.message + " You can close this tab and go back "
-                               "to the terminal.", True)
+                    self._send(200, outcome.title or "Bank connected", outcome.message + " You can close this tab.", True)
                 else:
                     self._send(outcome.http_status if outcome.http_status != 200 else 400,
-                               "Connection failed", outcome.message, False)
+                               outcome.title or "Connection failed", outcome.message, False)
                 if outcome.done:
                     owner._result = CallbackResult("ok" if outcome.success else "error", outcome.message)
 

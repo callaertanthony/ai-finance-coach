@@ -42,7 +42,8 @@
     "answerPlaceholder": "Votre réponse, avec vos propres mots",
     "cancel": "Annuler",
     "record": "Enregistrer la réponse",
-    "reopen": "Rouvrir"
+    "reopen": "Rouvrir",
+    "reviewPeople": "Revoir ces contreparties"
   },
   "proposals": {
     "terminalTitle": "L'acceptation se fait dans votre terminal, volontairement",
@@ -56,7 +57,14 @@
     "suspiciousBody": "La source (un document, ou des données lues par le coach pour cette proposition) contient un texte qui ressemble à une instruction. Vérifiez vous-même ces champs avant d'accepter ; chacun demande son propre --confirm-field : {{paths}}.",
     "notApplicable": "Ne peut pas être appliquée au fichier dans son état actuel : {{error}}",
     "toAccept": "Pour accepter, lancez ceci dans votre propre terminal :",
-    "reject": "Refuser…"
+    "reject": "Refuser…",
+    "reviewTitle": "Lisez le diff avant d'accepter",
+    "reviewBody": "Le coach et l'extraction de documents peuvent seulement proposer des modifications. Rien n'est écrit tant que <b>vous</b> n'avez pas accepté une proposition ici (ou avec la commande dans votre terminal). Chaque acceptation est enregistrée avec votre identifiant et peut être annulée avec `coach memory revert`.",
+    "checkedField": "J'ai vérifié le champ {{path}}",
+    "staleConfirm": "{{file}} a changé depuis cette proposition : le diff ci-dessus est à jour, l'accepter quand même",
+    "accept": "Accepter",
+    "accepted": "Proposition acceptée",
+    "suspiciousTick": "La source (un document, ou des données lues par le coach pour cette proposition) contient un texte qui ressemble à une instruction. Vérifiez vous-même ces champs et cochez chacun avant d'accepter : {{paths}}."
   },
   "reject": {
     "done": "Proposition refusée",

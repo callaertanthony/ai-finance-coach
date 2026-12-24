@@ -312,6 +312,12 @@ def test_ui_bind_configuration(install):
     assert by_id(audit(safe), "ui_bind").status == "warn"
 
 
+def test_accepting_proposals_in_the_web_app_is_reported(install):
+    remote = 'allow_remote = true\nremote_tls_ack = true\nallowed_hosts = ["mac.tail.ts.net"]\n'
+    for conf, status in (("", "ok"), (remote, "ok"), ("accept_proposals = true\n", "info"), ("accept_proposals = true\n" + remote, "warn")):
+        assert by_id(audit(mkcfg(install.root, "[ui]\n" + conf)), "ui_accept_proposals").status == status, conf
+
+
 def test_mcp_must_be_stdio_only(install):
     assert by_id(audit(install), "mcp_stdio").status == "ok"
     (install.root / ".mcp.json").write_text(json.dumps({"mcpServers": {"finance": {"type": "sse", "url": "http://localhost:9000/sse"}}}))
@@ -478,3 +484,14 @@ def test_the_open_key_file_fix_is_offered_on_a_terminal_only(install):
     assert S.fix_key_file(install, isatty=lambda: True, input_fn=lambda p: "n") is None and stat.S_IMODE(kp.stat().st_mode) == 0o644
     assert "->" in S.fix_key_file(install, isatty=lambda: True, input_fn=lambda p: "y") and stat.S_IMODE(kp.stat().st_mode) == 0o600
     assert S.fix_key_file(install, isatty=lambda: True, input_fn=lambda p: pytest.fail("already private")) is None
+
+
+def test_audit_remote_redirect_on_allowed_host_is_warn(install):
+    assert by_id(audit(install), "callback_loopback").status == "ok"
+    assert by_id(audit(install), "callback_remote").status == "info"              # not configured: nothing reaches the app
+    remote = mkcfg(install.root, '[enable_banking]\nredirect_url = "https://localhost:8443/callback"\n'
+                                 'remote_redirect_url = "https://mac.tail.ts.net/callback"\n'
+                                 '[ui]\nallow_remote = true\nremote_tls_ack = true\nallowed_hosts = ["mac.tail.ts.net"]\n')
+    c = by_id(audit(remote), "callback_remote")
+    assert c.status == "warn" and "mac.tail.ts.net" in c.title
+    assert by_id(audit(remote), "callback_loopback").status == "ok"

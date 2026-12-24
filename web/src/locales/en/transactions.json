@@ -44,7 +44,9 @@
     "matching": "Matching",
     "net": "Net",
     "in": "In",
-    "out": "Out"
+    "out": "Out",
+    "spent": "Spent",
+    "spentHint": "Spending net of refunds: transfers, income and savings are left out"
   },
   "emptyTitle": "No transaction matches",
   "emptyBody": "Try removing a filter.",
@@ -57,5 +59,12 @@
     "split": "split",
     "pending": "to be debited",
     "debitedOn": "debited on {{date}}"
+  },
+  "byCategory": {
+    "title": "By category",
+    "spending": "Spending",
+    "moneyIn": "Money in",
+    "count_one": "{{count}} payment",
+    "count_other": "{{count}} payments"
   }
 }

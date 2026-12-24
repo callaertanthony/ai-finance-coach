@@ -63,7 +63,14 @@ the reason, every field old → new, and the full diff.
     ```
 
     Run it in **your own terminal**. It validates the change again against the file as it is now, shows the diff and asks you to type a
-    confirmation. The web app has no way to accept a proposal, so nothing that reaches the page can write into your memory.
+    confirmation. By default the web app refuses to accept a proposal, so nothing that reaches the page can write into your memory.
+
+??? note "Optional: an Accept button in the page"
+    Set `accept_proposals = true` under `[ui]` in your configuration and restart the app. Adult logins then get an **Accept** button under
+    the diff (a child login never does). When the source contained text that looks like an instruction, tick each flagged field first; when
+    the file changed since the proposal, tick that too. Every accept is recorded with the login and can be undone with
+    `uv run coach memory revert`. There is no second confirmation: if you open the app from other devices, any open adult session can
+    accept, and `coach security audit` reminds you of it.
 
 **Reject…** is available in the page: it asks for confirmation and an optional reason, writes nothing and closes the proposal. A proposal
 made while the coach saw instruction-like text in your data is flagged; accepting it then needs a confirmation for each field.

@@ -44,7 +44,9 @@
     "matching": "Corrispondenti",
     "net": "Saldo",
     "in": "Entrate",
-    "out": "Uscite"
+    "out": "Uscite",
+    "spent": "Speso",
+    "spentHint": "Spese al netto dei rimborsi: esclusi trasferimenti, entrate e risparmi"
   },
   "emptyTitle": "Nessuna transazione corrisponde",
   "emptyBody": "Prova a togliere un filtro.",
@@ -57,5 +59,13 @@
     "split": "suddivisa",
     "pending": "da addebitare",
     "debitedOn": "addebitato il {{date}}"
+  },
+  "byCategory": {
+    "title": "Per categoria",
+    "spending": "Spese",
+    "moneyIn": "Entrate",
+    "count_one": "{{count}} operazione",
+    "count_many": "{{count}} operazioni",
+    "count_other": "{{count}} operazioni"
   }
 }

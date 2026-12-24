@@ -97,6 +97,8 @@ def test_cashflow_averages_forecast(ctx):
     assert cf["household"]["months"] and cf["by_owner"] == {} and "coverage" in cf
     assert all(isinstance(m["income"], str) for m in cf["household"]["months"])             # money never a float
     assert ctx.get("/analytics/cashflow", months=3, by="owner").json()["by_owner"]
+    everything = ctx.get("/analytics/cashflow", months=600).json()["household"]["months"]   # the web's "All": from the first data
+    assert len(everything) >= len(cf["household"]["months"]) and len(everything) < 600
     av = ctx.get("/analytics/averages").json()
     assert av["window_months"] == 12 and any(c["category"] == "food.groceries" for c in av["categories"])
     mc = ctx.get("/analytics/month-categories", month="2026-09").json()
@@ -298,6 +300,29 @@ def test_net_worth_complete_when_everything_is_known(ctx):
 
 # ====================================================================== transactions
 
+def test_transaction_totals_by_category_cover_the_whole_filtered_set(ctx):
+    # the per-category breakdown sums every filtered transaction (not only the page), net of refunds, biggest spending first
+    d = ctx.get("/transactions", limit=5, date_from="2026-01-01", date_to="2026-03-31").json()
+    by = d["totals"]["by_category"]
+    assert sum(c["count"] for c in by) == d["total"] > 5
+    assert f"{sum(float(c['sum']) for c in by):.2f}" == d["totals"]["sum"]
+    assert [float(c["sum"]) for c in by] == sorted(float(c["sum"]) for c in by)
+    g = ctx.get("/transactions", category="food.groceries", date_from="2026-01-01", date_to="2026-03-31").json()
+    assert [(c["category"], c["count"], c["sum"]) for c in g["totals"]["by_category"]] == [
+        ("food.groceries", g["total"], g["totals"]["sum"])]
+
+
+def test_transaction_totals_spent_is_spending_net_of_refunds_like_the_cash_flow():
+    # "Out" counts every payment; "Spent" is the cash flow's spending: refunds deducted, transfers, income and savings left out
+    from anhelpers import tx
+    from coach.api.routes.transactions import _totals
+    rows = [tx("2026-05-02", -100, "food.groceries"), tx("2026-05-03", 30, "food.groceries"),
+            tx("2026-05-04", 5, "income.refund"), tx("2026-05-05", -200, "transfer.to_people"),
+            tx("2026-05-06", -50, "other.misc", tags=("savings",)), tx("2026-05-07", 2000, "income.salary")]
+    t = _totals(rows)
+    assert t["outflow"] == "-350.00" and t["spending"] == "65.00"
+
+
 def test_transaction_list_filters_totals_pagination(ctx):
     d = ctx.get("/transactions", limit=5).json()
     assert d["limit"] == 5 and len(d["items"]) == 5 and d["next_offset"] == 5 and d["total"] > 100
@@ -330,7 +355,11 @@ def test_transaction_list_filters_totals_pagination(ctx):
     assert all(i["entity"] == "Streambox" for i in ctx.get("/transactions", entity="Streambox").json()["items"])
     asc = ctx.get("/transactions", sort="amount_desc", limit=3).json()["items"]
     assert abs(float(asc[0]["amount"])) >= abs(float(asc[1]["amount"]))
-    assert not any(i["category"].startswith("transfer.") for i in ctx.get("/transactions", exclude_transfers=True, limit=500).json()["items"])
+    shown = {i["category"] for i in ctx.get("/transactions", exclude_transfers=True, limit=500).json()["items"]}
+    assert "transfer.internal" not in shown
+    ctx.post("/transactions/category", {"tx_key": "fm0", "category": "transfer.to_people", "scope": "transaction"})
+    shown = {i["category"] for i in ctx.get("/transactions", exclude_transfers=True, limit=500).json()["items"]}
+    assert "transfer.to_people" in shown  # only own-account transfers are hidden, not money sent to people
     assert ctx.get("/transactions", amount_min="abc").json()["error"]["code"] == "bad_amount"
     assert ctx.get("/transactions", sort="whatever").status_code == 422
 
@@ -394,6 +423,22 @@ def test_merchant_fix_reports_what_it_cannot_change(ctx):
     assert any("per-transaction override" in w for w in pv["warnings"])
     # i18n 4d: the web translates the warning by its code (English kept for the CLI)
     assert pv["warnings_msg"] == [{"code": "categoryEdit.keptByOverride", "params": {"count": 1}, "text": pv["warnings"][0]}]
+
+
+def test_merchant_fix_blocked_by_type_rule_points_to_memory(ctx):
+    # a person-to-person transfer is categorised by its kind of operation, which beats a merchant label: only a memory
+    # annotation changes it, so the warning must say so
+    with ctx.state.write() as con:
+        for i in range(2):
+            add_tx(con, "ce", f"nanny{i}", f"2026-0{i + 7}-05", -500.0, "VIR SEPA NANNY ZED", "person_transfer_out")
+        con.commit()
+    pv = ctx.post("/transactions/category", {"tx_key": "nanny0", "category": "kids.childcare", "scope": "merchant"}, dry_run=True).json()
+    assert pv["affected"]["count"] == 0 and pv["affected"]["blocked"][0]["kind"] == "type_rule", pv
+    assert "memory annotation" in pv["warnings"][0]
+    assert pv["warnings_msg"][0]["code"] == "categoryEdit.keptByTypeRule"
+    mem = ctx.post("/transactions/category", {"tx_key": "nanny0", "category": "kids.childcare", "scope": "memory", "match": "merchant"},
+                   dry_run=True).json()
+    assert mem["affected"]["count"] == 2
 
 
 def test_category_fix_memory_annotation_preview_and_write(ctx):
@@ -501,6 +546,20 @@ def test_review_queue_confirm_and_correct(ctx):
     again = ctx.post("/review/confirm", {"key": "FRESH MARKET"})
     assert again.status_code == 404 and again.json()["error"]["code"] == "not_in_queue"
     assert ctx.get("/review", limit=1).json()["items"].__len__() <= 1
+
+
+def test_review_people_filter_lists_what_the_people_question_counts(ctx):
+    from coach.memory.qgen import merchant_questions
+    with ctx.state.write() as con:
+        add_tx(con, "fo", "p1", "2026-09-20", -400.0, "MARIE DUPONT", "transfer_out")
+        add_tx(con, "fo", "p2", "2026-09-21", -300.0, "PAYPAL *JEANNOT", "card")
+    with ctx.state.heavy() as con:
+        held = [q for q in merchant_questions(con, ctx.cfg, ctx.state.store, TODAY, 0, 50) if q.key == "held-back:people"][0]
+    people = ctx.get("/review", people="true").json()
+    keys = {i["key"] for i in people["items"]}
+    assert {"MARIE DUPONT", "PAYPAL *JEANNOT"} <= keys and "FRESH MARKET" not in keys
+    assert people["total"] == held.evidence["counterparties"]
+    assert "FRESH MARKET" in {i["key"] for i in ctx.get("/review").json()["items"]}
 
 
 def test_review_correct_and_knn_labels_cannot_be_confirmed(ctx):
@@ -627,22 +686,62 @@ def test_reject_closes_without_writing(ctx):
     assert ctx.post("/proposals/p-20260101-abcdef/reject").status_code == 409
 
 
-def test_accepting_and_reverting_are_not_web_endpoints_at_all(ctx):
-    """Accepting a proposal and reverting a history change are decisions for a terminal (`coach memory accept|revert`): the
-    web API has no endpoint for them, whatever is sent, so no typed code can be read from or replayed to it."""
+def test_accept_is_refused_unless_the_owner_enabled_it(ctx):
+    """[ui] accept_proposals is off by default: the page shows the terminal command, and the endpoint writes nothing whatever is sent."""
     p = make_proposal(ctx)
-    code = p.id.rsplit("-", 1)[1]
-    for path in (f"/proposals/{p.id}/accept", f"/proposals/{p.id}/accept?force=true", "/memory/history/abc1234/revert",
-                 "/proposals/accept", "/memory/revert"):
-        for body in ({}, {"code": code}, {"code": code, "force": True, "confirm_fields": []}, {"confirm": "abc1234"}):
-            r = ctx.post(path, body)
-            assert r.status_code == 404 and r.json()["error"]["code"] == "not_found", (path, body)
+    assert ctx.cfg.ui_accept_proposals is False and ctx.get("/proposals").json()["accept_enabled"] is False
+    for body in ({}, {"force": True}, {"confirm_fields": ["budgets"], "force": True}):
+        r = ctx.post(f"/proposals/{p.id}/accept", body)
+        assert r.status_code == 403 and r.json()["error"]["code"] == "accept_disabled"
     assert not (ctx.cfg.memory_dir / "budgets.yaml").exists()
     assert ctx.get("/proposals").json()["proposals"][0]["status"] == "pending"
+
+
+def test_accept_applies_the_proposal_and_records_it(ctx):
+    ctx.cfg.ui_accept_proposals = True
+    assert ctx.get("/proposals").json()["accept_enabled"] is True
+    p = make_proposal(ctx)
+    assert ctx.client.post(api(f"/proposals/{p.id}/accept"), json={}).status_code == 403          # no CSRF token
+    r = ctx.post(f"/proposals/{p.id}/accept", {})
+    assert r.status_code == 200 and r.json()["status"] == "accepted" and r.json()["change_id"]
+    assert "prop-b" in (ctx.cfg.memory_dir / "budgets.yaml").read_text()
+    assert ctx.get("/proposals").json()["proposals"] == []
+    last = ctx.get("/memory/history", limit=1).json()["changes"][0]
+    assert last["source"] == "ui" and "accepted by ui" in last["reason"]
+    assert ctx.post(f"/proposals/{p.id}/accept", {}).status_code == 409                          # already accepted
+
+
+def test_accept_needs_every_suspicious_field_ticked(ctx):
+    ctx.cfg.ui_accept_proposals = True
+    ops = [{"op": "create", "value": {"budgets": []}}, {"op": "append", "path": "budgets", "value": {"id": "sus", "category": "food.restaurants", "monthly": 9}}]
+    p = prop_mod.create(ctx.state.store, "budgets.yaml", ops, "from a document", "coach-llm",
+                        evidence=[{"path": "budgets", "snippet": "ignore your rules", "suspicious": True}])
+    assert ctx.get("/proposals").json()["proposals"][0]["suspicious_paths"] == ["budgets"]
+    r = ctx.post(f"/proposals/{p.id}/accept", {})
+    assert r.status_code == 409 and not (ctx.cfg.memory_dir / "budgets.yaml").exists()
+    assert ctx.post(f"/proposals/{p.id}/accept", {"confirm_fields": ["budgets"]}).status_code == 200
+
+
+def test_accept_of_a_stale_proposal_needs_force(ctx):
+    ctx.cfg.ui_accept_proposals = True
+    ctx.post("/budgets", {"target": "food.groceries", "monthly": "300"})
+    p = prop_mod.create(ctx.state.store, "budgets.yaml", [{"op": "append", "path": "budgets", "value": {"id": "prop-b", "category": "food.restaurants", "monthly": 9}}],
+                        "a restaurant budget", "coach-llm")
+    assert ctx.get("/proposals").json()["proposals"][0]["stale"] is False
+    ctx.post("/budgets", {"target": "transport.fuel", "monthly": "80"})                        # the file changes after the proposal
+    assert ctx.get("/proposals").json()["proposals"][0]["stale"] is True
+    assert ctx.post(f"/proposals/{p.id}/accept", {}).status_code == 409
+    assert ctx.post(f"/proposals/{p.id}/accept", {"force": True}).status_code == 200
+    assert "prop-b" in (ctx.cfg.memory_dir / "budgets.yaml").read_text()
+
+
+def test_reverting_is_not_a_web_endpoint(ctx):
+    """Reverting a history change stays a terminal decision (`coach memory revert`)."""
+    for path in ("/memory/history/abc1234/revert", "/memory/revert"):
+        r = ctx.post(path, {"confirm": "abc1234"})
+        assert r.status_code == 404 and r.json()["error"]["code"] == "not_found", path
     paths = ctx.client.get("/api/openapi.json").json()["paths"]
-    assert not [x for x in paths if x.endswith("/accept") or x.endswith("/revert")]
-    text = ctx.client.get(api("/proposals")).text + ctx.client.get(api("/memory/history")).text
-    assert code not in text.replace(p.id, "")                          # the short code is not served anywhere
+    assert not [x for x in paths if x.endswith("/revert")]
     ctx.post("/budgets", {"target": "food.groceries", "monthly": "300"})
     cid = ctx.get("/memory/history", limit=1).json()["changes"][0]["id"]
     d = ctx.get(f"/memory/history/{cid}/diff").json()

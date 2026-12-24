@@ -564,6 +564,13 @@ def audit(cfg, *, scan_root: Optional[Path] = None, lsof: Optional[LsofRunner] =
     if cfg.ui_passkeys:
         add(Check("exposure", "ui_passkeys", INFO, "passkeys are enabled: a session can start from a passkey enrolled in an earlier session",
                   "review the enrolled passkeys in the web app (Household > Passkeys, or My money for a child); a lost device: remove its passkey there"))
+    if not cfg.ui_accept_proposals:
+        add(Check("exposure", "ui_accept_proposals", OK, "memory proposals are accepted in a terminal only"))
+    else:
+        add(Check("exposure", "ui_accept_proposals", WARN if cfg.ui_allow_remote else INFO,
+                  "memory proposals can be accepted in the web app" + (", and remote access is enabled: any adult session, from any device, can write one into "
+                                                                       "the memory" if cfg.ui_allow_remote else " (adult logins)"),
+                  "[ui] accept_proposals = false brings back the terminal-only accept; undo one with `coach memory revert`"))
     from coach.horae import endpoint as brief_endpoint            # Horae's brief (/mcp): on only with the secret horae_brief_token
     _token, brief_state = brief_endpoint.load_token(cfg)
     if brief_state == "enabled":
@@ -624,6 +631,12 @@ def audit(cfg, *, scan_root: Optional[Path] = None, lsof: Optional[LsofRunner] =
             add(Check("exposure", "callback_loopback", WARN, "the redirect URL is not local", str(e)))
     else:
         add(Check("exposure", "callback_loopback", INFO, "no redirect URL configured"))
+    if cfg.eb_remote_redirect_url:     # load_config already refused it unless its host is an allowed remote host of the web app
+        host = urlparse(cfg.eb_remote_redirect_url).hostname
+        add(Check("exposure", "callback_remote", WARN, f"the bank can also send the browser back to the web app on {host} "
+                  "(remote_redirect_url): keep that host private (tailnet only)"))
+    else:
+        add(Check("exposure", "callback_remote", INFO, "no remote redirect URL: bank logins finish on this machine only"))
     td = cfg.tls_dir
     if td.exists():
         loose_tls = [p for p in td.iterdir() if p.is_file() and p.suffix == ".key" and _loose(_mode(p))]     # a certificate is public

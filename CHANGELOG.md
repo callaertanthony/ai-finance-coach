@@ -19,6 +19,14 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
   left out of the totals. Stable hashed keys, the privacy guard on every text and the vendored v1 schema checked before it is sent.
 - Docs: `docs/horae.md` (what it holds, how to turn it on, the Traefik router for `/mcp` without the SSO middleware).
 
+### Added: accepting a memory proposal in the web app (opt-in)
+- `[ui] accept_proposals = true` gives adult logins an Accept button under a proposal's diff (`POST /proposals/{id}/accept`). Off by
+  default: the API answers 403 and the page shows the terminal command, as before. Instruction-like fields and a file changed since the
+  proposal must be ticked; every accept is recorded as `ui:<login>`; a child login is always denied; reverting stays terminal-only.
+  `coach security audit` warns when it is on together with `allow_remote` (`ui_accept_proposals`).
+- A merchant question opens that merchant's transactions, and the question about counterparties that may be people opens the review page
+  filtered on them (`/review?people=1`).
+
 ### Added: Claude in GitHub (repository tooling, nothing changes in the app)
 - `@claude` in issues and pull requests (`.github/workflows/claude.yml`), for the owner and collaborators.
 - Automatic review of pull requests from a branch of this repository (`.github/workflows/claude-review.yml`): inline
