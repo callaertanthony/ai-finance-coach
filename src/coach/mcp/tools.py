@@ -560,7 +560,8 @@ def _propose(s: ToolSession, a: dict):
             "suspicious_session": s.suspicious,
             "accept_command": f"uv run coach memory accept {pr.id}",
             "next": ("The change is NOT applied. Tell the user the proposal id and that they can review it in the web app "
-                     "(Memory > Proposals, Accept button) or with the command above. You cannot accept, reject or "
+                     "(Memory > Proposals) or in a terminal, and accept it with the command above (or in the web app when the owner "
+                     "enabled it). You cannot accept, reject or "
                      "revert proposals." + (" The session saw instruction-like text, so each field will need a separate "
                                             "confirmation." if s.suspicious else ""))}
 

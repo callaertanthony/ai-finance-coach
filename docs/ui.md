@@ -54,7 +54,7 @@ To try it on realistic data without touching the real database or memory: `uv ru
 | Gold set `/gold` | E12-2 | the transactions whose category you confirmed: counts by origin (your labels, annotations, overrides, splits, labels given here), the latest accuracy by transaction / by money / for AI labels only, "Add what I already decided", "Score it now" (offline; stores a run), and a queue of transactions to label (biggest money first, or a bit of everything): keep the current category or pick another. It writes the gold set only: a category of the app never changes. Reference: [quality.md](quality.md) |
 | AI usage `/usage` | E12-4 | what the AI calls cost: calls, tokens, notional cost (a subscription call is not billed), cost per day, per job and model, where the calls went (host and size from the egress journal, never a payload) and the month against `[usage] monthly_warn_usd`. The Connections page also shows the last scheduled run (steps, durations, failures). Reference: [quality.md](quality.md) |
 | Ask the coach `/coach` | E5-12, E6-3 | chat panel: one question at a time through the configured backend (`[coach]`), streamed over SSE with the tools the coach looked at, clickable evidence refs (resolved on the server), proposals with the command to run in a terminal, usage and a cancel button; see [coach.md](coach.md) |
-| Memory `/memory` | E5-13 | open-questions inbox, proposals (diff, accept, reject), household, events, loans / contracts / assets forms, annotations, memory check, change history (read-only; reverting is a terminal command) |
+| Memory `/memory` | E5-13 | open-questions inbox, proposals (diff, reject; accepting is a terminal command shown on screen), household, events, loans / contracts / assets forms, annotations, memory check, change history (read-only; reverting is a terminal command) |
 | Set up `/setup` | E7-11 | the onboarding checklist (household and privacy declarations, account owners, loans, contracts, preferences, budgets, questions) with what is missing and the next action; the country / declarations and the coach rules of `preferences.md` are written inline after a previewed diff; the other steps link to the Memory, Connections and Budgets forms; see [skills.md](skills.md). E13-2: a read-only **First run** card at the top shows the seven steps of `coach setup` (init, Enable Banking, first bank, first sync, categorize, interview, daily job) with their state and the terminal command: the steps ask for a typed consent before anything leaves the machine, so the page starts none of them |
 | Household `/household` | E14-1, E14-2, E14-3, E14-8 | members (read-only: name, role, birth year, accounts, attributed transactions), the accounts with an **owner** (joint or one member) and a **purpose** you edit in place, the attribution rules (add with a preview of how many transactions it would attribute, remove), the logins (read-only: they are created in a terminal) with the commands to copy, "My preferences" for a stored login, and the audit (who changed what in the web app, and the memory history with its source) |
 | Kids' money `/kids` | E14-5, E14-6 | one tab per child: balance, pocket money per month, extra top-ups, pocket vs extra; the detected pocket-money series (declare the expected amount), extra top-ups with their source (a parent's top-up shown as an internal transfer), spending by category and month, the month-end balance trend (an estimate), the kid budgets of the child with a progress bar (add / remove with a preview). Nothing about a child is sent outside the machine |
@@ -122,11 +122,15 @@ The app shows your whole financial life. It is local by default and defended in 
    validation, comment preservation, the change history (`coach memory history` shows `ui`). Every write endpoint takes
    `dry_run=true` and returns the diff first. Previews of category fixes are produced by running the real classifier on a
    rolled-back copy of the change, so a preview cannot disagree with the write.
-9. **Accepting proposals in the page; reverting history is terminal-only.** The page lists proposals with their fresh diff,
-   source and suspicious-text warnings, and an **Accept** button (adult logins; a child is denied by default). The button
-   stays locked until each instruction-like field is ticked (the `--confirm-field` of the CLI) and, when the file changed since
-   the proposal, until that is ticked too (`--force`). Every accept is recorded as `ui:<login>` and can be undone with
-   `uv run coach memory revert <id>`; the web API has no revert endpoint. `reject` sits behind a confirmation dialog.
+9. **Accepting proposals is terminal-only unless you enable it; reverting history always is.** The page lists proposals with their
+   diff, source, suspicious-text warnings and the exact command to run in *your own* terminal (`uv run coach memory accept <id>`,
+   which needs an interactive TTY and a typed confirmation); history entries offer `uv run coach memory revert <id>` the same way
+   (the web API has no revert endpoint). With `[ui] accept_proposals = false` (the default) `POST /proposals/{id}/accept` answers 403 for
+   every login. With `true`, the page gets an **Accept** button for adult logins (a child is always denied): it stays locked until each
+   instruction-like field is ticked (the `--confirm-field` of the CLI) and, when the file changed since the proposal, until that is
+   ticked too (`--force`). There is no second factor: the switch is the safeguard, so think before turning it on with
+   `allow_remote` (`coach security audit` then warns). Every accept is recorded as `ui:<login>`. `reject` (harmless: nothing is
+   written) sits behind a confirmation dialog.
 10. **Sync / connect.** `POST /sync` runs `ingest.sync.sync_all` with `force=False`, so the per-account daily limit applies and
    skipped accounts are reported. Connect / reconnect run the existing `connect_flow` (local HTTPS callback server) in a
    background thread; the page only receives the bank's own login URL. No token, key, private key path or Enable Banking
@@ -333,8 +337,8 @@ view would be wrong. A child login is always narrowed to its own member. Write e
 | `GET` | `/api/v1/onboarding` | What the coach still does not know, as an ordered checklist with the next actions (E7-11) |
 | `PUT` | `/api/v1/onboarding/household` | Set the country and the privacy declarations (employers, places, schools); `dry_run=true`: preview |
 | `POST` | `/api/v1/onboarding/preferences` | Append coach rules (language, tone, goals, topics to avoid) to preferences.md; `dry_run=true`: preview |
-| `GET` | `/api/v1/proposals` | Memory proposals queued by the coach or by a document extraction |
-| `POST` | `/api/v1/proposals/{pid}/accept` | Accept a proposal (`confirm_fields` for flagged fields, `force` for a changed file) |
+| `GET` | `/api/v1/proposals` | Memory proposals queued by the coach or by a document extraction, with the terminal command to accept them |
+| `POST` | `/api/v1/proposals/{pid}/accept` | Accept a proposal (`confirm_fields` for flagged fields, `force` for a changed file); 403 unless `[ui] accept_proposals = true` |
 | `POST` | `/api/v1/proposals/{pid}/reject` | Reject a proposal (it is closed, nothing is written). There is deliberately no accept endpoint |
 | `GET` | `/api/v1/connections` | Accounts (IBAN masked), consents (days left), connector health and the sync state |
 | `POST` | `/api/v1/sync` | Sync now (respects the daily limit per account; runs in the background) |
@@ -365,6 +369,7 @@ remote_tls_ack = false    # required with allow_remote: an HTTPS proxy (`tailsca
 allowed_hosts = []        # Host names accepted when allow_remote is true, e.g. ["mac.tailnet.ts.net"] (required then)
 session_hours = 12        # a browser session lasts this long (up to 720)
 key_rotation_days = 30    # the session secret is replaced when older than this
+accept_proposals = false  # true = adult logins can accept a memory proposal in the page (false: only `coach memory accept` in a terminal)
 open_browser = true       # `coach ui` opens your browser on the one-time login link
 passkeys = false          # E16: true = a passkey enrolled from a session can open one (Face ID, Touch ID, a security key)
 sso = "none"              # E16: "authentik" = the proxy's signed token opens a session (with allow_remote + remote_tls_ack + allowed_hosts)

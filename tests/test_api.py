@@ -686,7 +686,20 @@ def test_reject_closes_without_writing(ctx):
     assert ctx.post("/proposals/p-20260101-abcdef/reject").status_code == 409
 
 
+def test_accept_is_refused_unless_the_owner_enabled_it(ctx):
+    """[ui] accept_proposals is off by default: the page shows the terminal command, and the endpoint writes nothing whatever is sent."""
+    p = make_proposal(ctx)
+    assert ctx.cfg.ui_accept_proposals is False and ctx.get("/proposals").json()["accept_enabled"] is False
+    for body in ({}, {"force": True}, {"confirm_fields": ["budgets"], "force": True}):
+        r = ctx.post(f"/proposals/{p.id}/accept", body)
+        assert r.status_code == 403 and r.json()["error"]["code"] == "accept_disabled"
+    assert not (ctx.cfg.memory_dir / "budgets.yaml").exists()
+    assert ctx.get("/proposals").json()["proposals"][0]["status"] == "pending"
+
+
 def test_accept_applies_the_proposal_and_records_it(ctx):
+    ctx.cfg.ui_accept_proposals = True
+    assert ctx.get("/proposals").json()["accept_enabled"] is True
     p = make_proposal(ctx)
     assert ctx.client.post(api(f"/proposals/{p.id}/accept"), json={}).status_code == 403          # no CSRF token
     r = ctx.post(f"/proposals/{p.id}/accept", {})
@@ -699,6 +712,7 @@ def test_accept_applies_the_proposal_and_records_it(ctx):
 
 
 def test_accept_needs_every_suspicious_field_ticked(ctx):
+    ctx.cfg.ui_accept_proposals = True
     ops = [{"op": "create", "value": {"budgets": []}}, {"op": "append", "path": "budgets", "value": {"id": "sus", "category": "food.restaurants", "monthly": 9}}]
     p = prop_mod.create(ctx.state.store, "budgets.yaml", ops, "from a document", "coach-llm",
                         evidence=[{"path": "budgets", "snippet": "ignore your rules", "suspicious": True}])
@@ -709,6 +723,7 @@ def test_accept_needs_every_suspicious_field_ticked(ctx):
 
 
 def test_accept_of_a_stale_proposal_needs_force(ctx):
+    ctx.cfg.ui_accept_proposals = True
     ctx.post("/budgets", {"target": "food.groceries", "monthly": "300"})
     p = prop_mod.create(ctx.state.store, "budgets.yaml", [{"op": "append", "path": "budgets", "value": {"id": "prop-b", "category": "food.restaurants", "monthly": 9}}],
                         "a restaurant budget", "coach-llm")

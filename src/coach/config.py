@@ -188,6 +188,7 @@ class Config:
     ui_remote_tls_ack: bool = False      # [ui] remote_tls_ack: required with allow_remote: "an HTTPS proxy (tailscale serve) fronts this"
     ui_open_browser: bool = True         # [ui] open_browser: `coach ui` opens the page in the default browser
     ui_container_bind: bool = False      # [ui] container_bind: written by the container image's `coach init` ONLY; with a real container, allows 0.0.0.0 (E13 MJ-1)
+    ui_accept_proposals: bool = False    # [ui] accept_proposals: an adult login may accept a memory proposal in the page (off: terminal only)
     ui_passkeys: bool = False            # [ui] passkeys (E16): a passkey (Face ID, Touch ID, a security key) can open a session; enrolled from a session
     ui_sso: str = "none"                 # [ui] sso (E16): "authentik" = an identity-aware proxy signs every person in; the app verifies its signed token
     ui_sso_signing: str = "jwks"         # [ui] sso_signing: "jwks" = an asymmetric key published at sso_jwks_url; "client_secret" = HS256 with the provider's
@@ -397,6 +398,7 @@ def load_config(path: str | os.PathLike | None = None, env=None) -> Config:
         ui_session_hours=_typed("ui.session_hours", pick("ui.session_hours", "ui", 12), int),
         ui_key_rotation_days=_typed("ui.key_rotation_days", pick("ui.key_rotation_days", "ui", 30), int),
         ui_remote_tls_ack=_typed("ui.remote_tls_ack", pick("ui.remote_tls_ack", "ui", False), bool),
+        ui_accept_proposals=_typed("ui.accept_proposals", pick("ui.accept_proposals", "ui", False), bool),
         ui_passkeys=_typed("ui.passkeys", pick("ui.passkeys", "ui", False), bool),
         ui_sso=_typed("ui.sso", pick("ui.sso", "ui", "none"), str),
         ui_sso_signing=_typed("ui.sso_signing", pick("ui.sso_signing", "ui", "jwks"), str),
@@ -598,6 +600,7 @@ def effective(cfg: Config) -> list[tuple[str, str, str]]:
         ("ui.session_hours", str(cfg.ui_session_hours), s.get("ui.session_hours", "")),
         ("ui.key_rotation_days", str(cfg.ui_key_rotation_days), s.get("ui.key_rotation_days", "")),
         ("ui.remote_tls_ack", str(cfg.ui_remote_tls_ack).lower(), s.get("ui.remote_tls_ack", "")),
+        ("ui.accept_proposals", str(cfg.ui_accept_proposals).lower(), s.get("ui.accept_proposals", "")),
         ("ui.passkeys", str(cfg.ui_passkeys).lower(), s.get("ui.passkeys", "")),
         ("ui.sso", cfg.ui_sso, s.get("ui.sso", "")),
         ("ui.sso_signing", cfg.ui_sso_signing, s.get("ui.sso_signing", "")),

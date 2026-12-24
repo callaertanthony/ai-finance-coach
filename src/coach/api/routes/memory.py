@@ -216,7 +216,7 @@ def _prop(state: AppState, p) -> dict:
 @router.get("/proposals", summary="Memory proposals queued by the coach or by a document extraction")
 def proposals(status: str = Query("pending", pattern="^(pending|all)$"), state: AppState = Depends(get_state)):
     ps = prop_mod.listing(state.store, status)
-    return {"proposals": [_prop(state, p) for p in ps]}
+    return {"proposals": [_prop(state, p) for p in ps], "accept_enabled": state.cfg.ui_accept_proposals}
 
 
 class RejectRequest(BaseModel):
@@ -235,9 +235,13 @@ class AcceptRequest(BaseModel):
     force: bool = False                                                       # the file changed since: accept the fresh diff anyway
 
 
-@router.post("/proposals/{pid}/accept", summary="Accept a proposal after reading its fresh diff (adult logins only: children are denied by default)")
+@router.post("/proposals/{pid}/accept", summary="Accept a proposal after reading its fresh diff (403 unless [ui] accept_proposals = true; never a child login)")
 def accept(pid: str, req: Optional[AcceptRequest] = None, state: AppState = Depends(get_state)):
-    # ponytail: no second factor; every accept is recorded under the login and can be undone with `coach memory revert`
+    # no second factor: the owner's opt-in switch is the safeguard (off by default, reported by `coach security audit` with remote access);
+    # every accept is recorded under the login and can be undone with `coach memory revert`
+    if not state.cfg.ui_accept_proposals:
+        raise ApiError(403, "accept_disabled", "accepting a proposal in the web app is off: run `coach memory accept` in a terminal "
+                       "(the owner can allow it with [ui] accept_proposals = true)")
     req = req or AcceptRequest()
     p, res = prop_mod.accept(state.store, pid, confirmed=True, force=req.force, accepted_by=ui_source(),
                              confirm_fields=req.confirm_fields)

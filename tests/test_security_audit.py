@@ -312,6 +312,12 @@ def test_ui_bind_configuration(install):
     assert by_id(audit(safe), "ui_bind").status == "warn"
 
 
+def test_accepting_proposals_in_the_web_app_is_reported(install):
+    remote = 'allow_remote = true\nremote_tls_ack = true\nallowed_hosts = ["mac.tail.ts.net"]\n'
+    for conf, status in (("", "ok"), (remote, "ok"), ("accept_proposals = true\n", "info"), ("accept_proposals = true\n" + remote, "warn")):
+        assert by_id(audit(mkcfg(install.root, "[ui]\n" + conf)), "ui_accept_proposals").status == status, conf
+
+
 def test_mcp_must_be_stdio_only(install):
     assert by_id(audit(install), "mcp_stdio").status == "ok"
     (install.root / ".mcp.json").write_text(json.dumps({"mcpServers": {"finance": {"type": "sse", "url": "http://localhost:9000/sse"}}}))

@@ -22,6 +22,7 @@ remote_tls_ack = false    # required with allow_remote: you confirm an HTTPS pro
 allowed_hosts = []        # the host names to accept, e.g. ["mac.tailnet.ts.net"] (required with allow_remote)
 session_hours = 12        # a browser session lasts this long
 key_rotation_days = 30    # the session secret is replaced when older than this
+accept_proposals = false  # true = adult logins can accept a memory proposal in the page: think twice when the app is remote
 open_browser = true       # `coach ui` opens your browser on the one-time login link
 ```
 

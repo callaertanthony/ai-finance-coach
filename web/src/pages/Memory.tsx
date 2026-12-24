@@ -124,9 +124,9 @@ function ProposalsTab() {
   const [rej, setRej] = useState<Proposal | null>(null);
   return (
     <div className="grid gap-4">
-      <Notice title={t("proposals.reviewTitle")}>
-        <Trans t={t} i18nKey="proposals.reviewBody" components={{ b: <b /> }} />
-      </Notice>
+      {q.data && <Notice title={t(q.data.accept_enabled ? "proposals.reviewTitle" : "proposals.terminalTitle")}>
+        <Trans t={t} i18nKey={q.data.accept_enabled ? "proposals.reviewBody" : "proposals.terminalBody"} components={{ b: <b /> }} />
+      </Notice>}
       <Async q={q} skeleton={<Skeleton className="h-48 w-full" />}>
         {(d) => d.proposals.length === 0 ? <Card><EmptyState title={t("proposals.empty")} /></Card> : (
           <ul className="grid gap-3">
@@ -139,9 +139,15 @@ function ProposalsTab() {
                     {p.changes.map((c, i) => <li key={i} className="rounded bg-surface-2 px-2 py-1"><code className="text-xs">{c.op} {c.path}</code>{c.op === "set" && <> : {JSON.stringify(c.old)} → <b>{JSON.stringify(c.new)}</b></>}{c.snippet && <div className="text-xs text-faint">{t("proposals.source", { snippet: c.snippet })}</div>}{c.suspicious && <Badge tone="neg" className="ml-2">{t("proposals.instructionLike")}</Badge>}</li>)}
                   </ul>
                   <div className="mt-3"><DiffView diff={p.diff} empty={t("proposals.noChange")} /></div>
-                  {p.suspicious_paths.length > 0 && <Notice tone="neg" className="mt-2" title={t("proposals.suspiciousTitle")}>{t("proposals.suspiciousBody", { paths: p.suspicious_paths.join(", ") })}</Notice>}
+                  {p.suspicious_paths.length > 0 && <Notice tone="neg" className="mt-2" title={t("proposals.suspiciousTitle")}>{t(d.accept_enabled ? "proposals.suspiciousTick" : "proposals.suspiciousBody", { paths: p.suspicious_paths.join(", ") })}</Notice>}
                   {!p.applicable && <Notice tone="warn" className="mt-2">{t("proposals.notApplicable", { error: p.error })}</Notice>}
-                  <AcceptBar p={p} onReject={() => setRej(p)} />
+                  {d.accept_enabled ? <AcceptBar p={p} onReject={() => setRej(p)} /> : <>
+                    <div className="mt-3 grid gap-1.5">
+                      <div className="text-xs font-medium text-muted">{t("proposals.toAccept")}</div>
+                      <CopyCommand command={p.accept_command} />
+                    </div>
+                    <div className="mt-3 flex justify-end"><Button variant="ghost" onClick={() => setRej(p)}>{t("proposals.reject")}</Button></div>
+                  </>}
                 </Card>
               </li>
             ))}
