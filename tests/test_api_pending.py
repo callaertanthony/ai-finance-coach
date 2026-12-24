@@ -15,9 +15,12 @@ def raw(amount, day, desc):
 
 
 def make_pending(con):
-    """The deferred account 'fo' (two past batch lines) and two pending purchases: one nothing categorises, one a known merchant."""
+    """The deferred account 'fo' (two past statement batches) and two pending purchases: one nothing categorises, one a known merchant."""
     add_tx(con, "fo", "batch1", "2026-09-30", -31.0, "CB BAKERYTOWN FACT 050926", "card")
     add_tx(con, "fo", "batch2", "2026-08-31", -17.0, "CB BAKERYTOWN FACT 050826", "card")
+    for m, last in ((8, 31), (9, 30)):                      # full batches: `fo` also holds immediate-debit lines
+        for n in (6, 7):
+            add_tx(con, "fo", f"batch{m}-{n}", f"2026-{m:02d}-{last}", -2.0 - n, f"CB BAKERYTOWN FACT {n:02d}{m:02d}26", "card")
     a, b = raw(-23.4, "2026-10-02", "ZORBLAX GADGETS"), raw(-9.9, "2026-10-03", "ACME GROCERS")
     store_pending(con, "fo", [a, b], "t")
     con.commit()
@@ -57,6 +60,21 @@ def test_list_filters_on_purchase_date(ctx, pend):
     assert "batch1" in early and "batch1" not in late                   # bought on the 5th, debited on the 30th
     tot = listing(ctx, date_from="2026-10-01", date_to="2026-10-31", q="zorblax")["totals"]
     assert tot["count"] == 1 and tot["outflow"] == "-23.40"
+
+
+def test_booking_basis_matches_the_cash_flow_and_totals_say_what_is_pending(ctx, pend):
+    octo = {"date_from": "2026-10-01", "date_to": "2026-10-31"}
+    tot = listing(ctx, **octo)["totals"]
+    assert tot["pending_count"] == 2 and tot["pending_sum"] == "-33.30"
+    sept = {"date_from": "2026-09-01", "date_to": "2026-09-30", "date_basis": "booking"}
+    booked = listing(ctx, **sept)
+    item = next(i for i in booked["items"] if i["tx_key"] == "batch1")
+    assert item["date"] == "2026-09-30" and booked["totals"]["pending_count"] == 0
+    assert "batch1" in {i["tx_key"] for i in listing(ctx, **{**sept, "date_from": "2026-09-25"})["items"]}
+    assert not {i["tx_key"] for i in listing(ctx, date_basis="booking")["items"]} & set(pend)
+    months = {m["month"]: m for m in ctx.get("/analytics/cashflow", months=3).json()["household"]["months"]}
+    assert booked["totals"]["spending"] == months["2026-09"]["spending"]             # the bar that was clicked
+    assert ctx.get("/transactions", date_basis="nope").status_code == 422
 
 
 def test_export_has_no_pending(ctx, pend):

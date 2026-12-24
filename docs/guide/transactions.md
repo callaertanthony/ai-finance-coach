@@ -29,7 +29,8 @@ The list loads more rows as you scroll (infinite scroll); a **Load more** button
 On a deferred-debit card, a row is dated on the **purchase date**; the booking date, when there is one, is shown as the day it was
 debited. A purchase the bank has not debited yet is listed with a **to be debited** mark and counts in the totals and the date filters
 by its purchase date. You can categorise it like any other: the correction follows it when the bank books it. The export keeps the
-booking date.
+booking date and leaves these purchases out: the totals bar says how many it counts. Opened from a month of the cash-flow chart, the list
+is by booking date instead, so that it matches the bar you clicked; **Show by purchase date** switches back.
 
 ## Filtering
 

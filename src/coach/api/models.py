@@ -83,6 +83,8 @@ class TxTotals(BaseModel):
     outflow: Money
     spending: Money                     # the cash flow's spending: net of refunds, no transfers / income / savings
     by_category: list[CategoryTotal]
+    pending_count: int                  # card purchases not debited yet, counted above and left out of the CSV export
+    pending_sum: Money
 
 
 class TxList(Page):

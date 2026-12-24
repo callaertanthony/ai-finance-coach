@@ -68,9 +68,32 @@ def test_pending_uses_override_first(con):
     assert con.execute("SELECT COUNT(*) FROM tx_enriched").fetchone()[0] == 0
 
 
-def test_pending_falls_back_to_booked_merchant_first_word(con):
+def test_pending_never_borrows_the_category_of_another_merchant_with_the_same_first_word(con):
     make_deferred(con)
-    booked(con, "acc1:b3", "2026-10-30", -20.0, "CB SHOPNAME CITY FACT 101026")
+    booked(con, "acc1:b3", "2026-10-30", -20.0, "CB WALLETCO BAKERY FACT 101026")
+    con.execute("INSERT INTO tx_overrides(tx_key, category) VALUES ('acc1:b3','food.groceries')")
+    con.commit()
+    pend(con, desc="WALLETCO GARAGE")
+    assert [t.category for t in ds_of(con, today=TODAY, annotations=[]).pending] == ["other.uncategorized"]
+
+
+def test_a_database_without_the_pending_table_reads_as_no_pending_purchase(con, cfg):
+    """`[db] auto_migrate = false` with migration 0028 still to run."""
+    from coach.classify.commands import review_rows
+    from coach.classify.pending import parsed_pending
+    make_deferred(con)
+    con.execute("DROP TABLE pending_card_purchases")
+    con.commit()
+    ds = ds_of(con, today=TODAY, annotations=[])
+    assert ds.deferred_accounts() and ds.pending == [] and len(ds.txs) == 2
+    assert review_rows(con, cfg, 0.7, 10) is not None
+    assert categorised_pending(con, annotations=[]) == [] and parsed_pending(con, "pnd_x") is None
+    assert tx_exists(con, "acc1:b1") and not tx_exists(con, "pnd_x")
+
+
+def test_pending_takes_the_category_of_its_merchants_booked_purchases(con):
+    make_deferred(con)
+    booked(con, "acc1:b3", "2026-10-30", -20.0, "CB SHOPNAME FACT 101026")
     con.execute("INSERT INTO tx_overrides(tx_key, category) VALUES ('acc1:b3','food.groceries')")
     con.commit()
     pk = pend(con)

@@ -18,7 +18,7 @@ import { cn, debounce, download } from "@/lib/utils";
 import type { CategoryTotal, TxItem, TxList } from "@/api/types";
 
 const PAGE = 60;
-const KEYS = ["q", "date_from", "date_to", "account", "owner", "purpose", "category", "group", "merchant", "entity", "amount_min", "amount_max", "direction", "tag", "source", "event", "exclude_transfers", "sort"] as const;
+const KEYS = ["q", "date_from", "date_to", "account", "owner", "purpose", "category", "group", "merchant", "entity", "amount_min", "amount_max", "direction", "tag", "source", "event", "exclude_transfers", "sort", "date_basis"] as const;
 
 function presets(): { id: string; label: ParseKeys<"transactions">; from: string; to: string }[] {
   const d = new Date();
@@ -212,6 +212,12 @@ export default function Transactions() {
           <div><span className="text-muted">{t("totals.in")}</span> <Money v={totals.income} colored className="font-semibold" /></div>
           <div><span className="text-muted">{t("totals.out")}</span> <Money v={totals.outflow} colored className="font-semibold" /></div>
           <div title={t("totals.spentHint")}><span className="text-muted">{t("totals.spent")}</span> <Money v={totals.spending} className="font-semibold" /></div>
+          {totals.pending_count > 0 && <div className="col-span-full text-xs text-muted">{t("totals.pending", { count: totals.pending_count, amount: fmtMoney(totals.pending_sum) })}</div>}
+          {f.date_basis === "booking" && (
+            <div className="col-span-full text-xs text-muted">
+              {t("totals.byBooking")} <button type="button" className="text-accent hover:underline" onClick={() => set({ date_basis: "" })}>{t("totals.showByPurchase")}</button>
+            </div>
+          )}
         </div>
       )}
       {totals && totals.by_category.length > 1 && (

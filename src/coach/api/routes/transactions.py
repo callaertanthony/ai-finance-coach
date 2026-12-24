@@ -53,7 +53,10 @@ class TxFilter:
                  direction: str = Query("all", pattern="^(all|in|out)$"),
                  tag: list[str] = Query([]), source: list[str] = Query([]), event: Optional[str] = None,
                  q: Optional[str] = Query(None, description="text search over description, merchant, category, tags, event"),
-                 exclude_transfers: bool = False, sort: str = Query("date_desc", pattern="^(date_desc|date_asc|amount_desc|amount_asc)$")):
+                 exclude_transfers: bool = False, sort: str = Query("date_desc", pattern="^(date_desc|date_asc|amount_desc|amount_asc)$"),
+                 date_basis: str = Query("purchase", pattern="^(purchase|booking)$", description="the list's dates: purchase = the day a "
+                                         "card was used, purchases not debited yet included; booking = booked lines on their booking date, as the "
+                                         "cash flow counts them (always so in the export)")):
         self.date_from, self.date_to = date_from, date_to
         self.account, self.owner, self.purpose = account, owner, purpose
         self.category, self.group = category, group
@@ -61,7 +64,7 @@ class TxFilter:
         self.amount_min = self._amt(amount_min, "amount_min")
         self.amount_max = self._amt(amount_max, "amount_max")
         self.direction, self.tag, self.source, self.event, self.q = direction, tag, source, event, q
-        self.exclude_transfers, self.sort = exclude_transfers, sort
+        self.exclude_transfers, self.sort, self.date_basis = exclude_transfers, sort, date_basis
 
     @staticmethod
     def _amt(v, name):
@@ -164,8 +167,10 @@ def _totals(txs) -> dict:
     cats = [{"category": k, "count": n, "sum": money_str(s)} for k, (n, s) in sorted(by.items(), key=lambda kv: kv[1][1])]
     # the cash flow's spending (coach.analytics.cashflow): spending categories net of refunds; transfers, income, savings left out
     spent = -sum(t.amount_c for t in txs if not t.is_saved and (is_spending(t.category) or t.category == "income.refund"))
+    pend = [t for t in txs if t.is_pending]
     return {"count": len(txs), "sum": money_str(inc + out), "income": money_str(inc), "outflow": money_str(out),
-            "spending": money_str(spent), "by_category": cats}
+            "spending": money_str(spent), "by_category": cats, "pending_count": len(pend),
+            "pending_sum": money_str(sum(t.amount_c for t in pend))}
 
 
 @router.get("/transactions", response_model=TxList, summary="Filtered transactions with the totals of the whole filtered set")
@@ -173,9 +178,10 @@ def list_transactions(f: TxFilter = Depends(), page: tuple[int, int] = Depends(p
                       snap: Snapshot = Depends(get_member_snapshot), state: AppState = Depends(get_state)):
     ds = snap.ds
     limit, offset = page
-    rows = _select(ds, f, spend=True)
+    spend = f.date_basis == "purchase"
+    rows = _select(ds, f, spend=spend)
     flags = _flags(snap, state)
-    items = [_item(ds, t, flags, spend=True) for t in rows[offset:offset + limit]]
+    items = [_item(ds, t, flags, spend=spend) for t in rows[offset:offset + limit]]
     nxt = offset + limit if offset + limit < len(rows) else None
     return {"items": items, "totals": _totals(rows), "limit": limit, "offset": offset, "total": len(rows), "next_offset": nxt}
 

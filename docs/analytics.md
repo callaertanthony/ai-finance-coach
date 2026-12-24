@@ -84,16 +84,18 @@ A "carte à débit différé" books a month of purchases as one line on its stat
 makes the month of the debit look heavy and the month of the purchases look light, so the *spending* views count a card purchase
 on the day it was made, and add the purchases the bank has not debited yet.
 
-* **Deferred account.** An account with at least one past batch day: a booked line whose booking date is more than 10 days after
-  its purchase date (`FACT ddmmyy` in the description, 0-45 days before the booking). Nothing else changes for other accounts:
-  their purchase date is their booking date.
+* **Deferred account.** A *late line* is a booked line whose booking date is more than 10 days after its purchase date (`FACT ddmmyy` in
+  the description, 0-45 days before the booking). One late line proves nothing: an immediate-debit card gets one now and then (an offline
+  terminal, a toll). An account is deferred when most of its card lines are late (two at least), or when full batches (three late lines
+  booked the same day) came in two different months, for an account that also carries an immediate-debit card. Any other account has no
+  pending purchase counted and never holds a month back.
 * **Pending purchases.** The purchases the bank lists as not yet debited are stored under a stable key at each sync, so a
   correction survives. They count only on deferred accounts, only debits (refunds are skipped), and only in EUR (another currency
   goes to the "foreign" list, as for booked lines). When the bank books one, the sync settles it onto the booked line; until then a
   pending purchase whose booked twin (same account, same amount, purchase date within a day) is already in the data is dropped from
   the figures, one pending row per booked line, so nothing is counted twice.
-* **Spend-ready month.** A month's average is fair only once every deferred account has a booked batch line in the *next* month
-  (the statement that closes it). A not-ready month is left out of the averages. A card with no batch for more than 45 days before
+* **Spend-ready month.** A month's average is fair only once every deferred account has booked a batch in the *next* month
+  or later (the statement that closes it). A month before the first batch, or with none of its own between two, waits for nothing. A not-ready month is left out of the averages. A card with no batch for more than 45 days before
   that next month starts is taken as closed and ignored, so it does not hold every later month back.
 * **Usual at this day.** On the current month, the dashboard and the categories compare with what a usual month had spent *by the
   same day of the month* (run-rate spending, one-offs left out, purchase day up to today, averaged over the same covered months).
@@ -108,7 +110,8 @@ on the day it was made, and add the purchases the bank has not debited yet.
   stay counted until the next batch posts (about a month at most), but a correction on a purchase older than the sync window is
   never lost to a partial response.
 * **Corrections carry over.** A correction made on a pending purchase (a single-line category, a merchant label, a memory fix)
-  follows it when it is booked. A user merchant label is copied to the booked line's merchant if that has none; a user label there
+  follows it when it is booked. A pending purchase nothing else decides takes the category of its merchant's latest booked purchase
+  (the same whole merchant key), else it stays uncategorized and goes to the review queue. A user merchant label is copied to the booked line's merchant if that has none; a user label there
   is never overwritten.
 
 Which date each figure uses:

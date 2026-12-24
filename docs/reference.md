@@ -506,6 +506,15 @@ At each sync, a pending purchase the bank no longer lists settles onto its booke
 sync could have listed it (full sync, a purchase date on or after the incremental start, or a later statement batch covering its
 date); otherwise it is kept with its corrections (`docs/analytics.md`).
 
+The booked line of a purchase can have another merchant key than the pending one ("SHOP FACT" for "SHOP"). When you fixed the *merchant*
+of a pending purchase, settling it therefore writes your decision on the booked key too: `explain` then shows a **user** merchant label on
+a key you never labelled yourself. In the precedence it is an ordinary user label (after an override, a matched transfer and a type rule;
+before the regex rules and the LLM label), and it never replaces a user label already there.
+
+`GET /transactions` takes `date_basis`: `purchase` (default) or `booking` (booked lines only, on their booking date, as the cash flow counts
+them; a cash-flow month opens the list this way). `totals.pending_count` and `totals.pending_sum` say how much of the totals is not debited
+yet; the CSV export always holds booked lines only.
+
 ## Alerts & the weekly summary (E10)
 
 One engine turns signals the app already computes (a bank consent about to expire, a sync that keeps failing, an unusual charge, a price rise,

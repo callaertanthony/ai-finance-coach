@@ -46,20 +46,42 @@ describe("TxTable deferred cards", () => {
 
 describe("Transactions page", () => {
   let urls: string[];
+  let pendingCount = 0;
   beforeEach(() => {
     resetCsrfForTests();
     urls = [];
+    pendingCount = 0;
     vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} unobserve() {} });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       urls.push(url);
       const body = url.includes("/transactions")
-        ? { items: [tx({})], totals: { count: 1, sum: "-29.54", income: "0.00", outflow: "-29.54", spending: "12.00", by_category: [{ category: "shopping.marketplace", count: 1, sum: "-29.54" }] }, limit: 60, offset: 0, total: 1, next_offset: null }
+        ? { items: [tx({})], totals: { count: 1, sum: "-29.54", income: "0.00", outflow: "-29.54", spending: "12.00", by_category: [{ category: "shopping.marketplace", count: 1, sum: "-29.54" }], pending_count: pendingCount, pending_sum: "-12.50" }, limit: 60, offset: 0, total: 1, next_offset: null }
         : url.includes("/meta/filters") ? { accounts: [], owners: [], members: [], purposes: [], tags: [], sources: [], events: [], groups: [], today: "2026-10-04" }
         : url.includes("/meta/taxonomy") ? { groups: [] } : {};
       return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
     }));
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("says how much of the totals is not debited yet, and nothing when all is booked", async () => {
+    const { unmount } = renderApp(<Transactions />, "/transactions");
+    await screen.findByText("Whatnot");
+    expect(screen.queryByText(/not debited yet/)).not.toBeInTheDocument();
+    unmount();
+    pendingCount = 2;
+    renderApp(<Transactions />, "/transactions");
+    expect(await screen.findByText(/Includes 2 purchases not debited yet \(-12,50.€\), left out of the CSV export/)).toBeInTheDocument();
+  });
+
+  it("opened from a cash-flow month, asks for booking dates, says so and switches back", async () => {
+    renderApp(<Transactions />, "/transactions?date_from=2026-09-01&date_to=2026-09-30&date_basis=booking");
+    expect(await screen.findByText(/By booking date, as the cash flow counts them/)).toBeInTheDocument();
+    const last = () => new URL(urls.filter((u) => u.startsWith("/api/v1/transactions?")).at(-1)!, "http://x").searchParams;
+    expect(last().get("date_basis")).toBe("booking");
+    await userEvent.click(screen.getByRole("button", { name: "Show by purchase date" }));
+    await waitFor(() => expect(last().get("date_basis")).toBeNull());
+    expect(last().get("date_from")).toBe("2026-09-01");
+  });
 
   it("shows the totals of the filtered set and passes the filters from the URL to the API", async () => {
     renderApp(<Transactions />, "/transactions?category=food.groceries&date_from=2026-01-01&tag=one_off");

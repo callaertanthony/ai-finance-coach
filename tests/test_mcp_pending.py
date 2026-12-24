@@ -9,10 +9,18 @@ def raw(amount, day, desc):
             "credit_debit_indicator": "DBIT", "remittance_information": [desc]}
 
 
-def test_mcp_transactions_search_marks_pending_and_redacts(session):
-    con = session.con
+def add_batches(con):
+    """Two full statement batches: `fo` also holds immediate-debit lines, so single late lines would not make it a deferred card."""
     add_tx(con, "fo", "batch1", "2026-09-30", -31.0, "CB BAKERYTOWN FACT 050926", "card")
     add_tx(con, "fo", "batch2", "2026-08-31", -17.0, "CB BAKERYTOWN FACT 050826", "card")
+    for m, last in ((8, 31), (9, 30)):
+        for n in (6, 7):
+            add_tx(con, "fo", f"batch{m}-{n}", f"2026-{m:02d}-{last}", -2.0 - n, f"CB BAKERYTOWN FACT {n:02d}{m:02d}26", "card")
+
+
+def test_mcp_transactions_search_marks_pending_and_redacts(session):
+    con = session.con
+    add_batches(con)
     store_pending(con, "fo", [raw(-23.4, "2026-10-02", "ZORBLAX GADGETS"), raw(-9.9, "2026-10-03", "ACME GROCERS")], "t")
     con.commit()
     out = payload(session.call("transactions_search", {"date_from": "2026-10-01", "limit": 50}))
@@ -26,8 +34,7 @@ def test_mcp_transactions_search_marks_pending_and_redacts(session):
 
 def test_search_and_explain_agree_on_the_purchase_date(session):
     con = session.con
-    add_tx(con, "fo", "batch1", "2026-09-30", -31.0, "CB BAKERYTOWN FACT 050926", "card")
-    add_tx(con, "fo", "batch2", "2026-08-31", -17.0, "CB BAKERYTOWN FACT 050826", "card")
+    add_batches(con)
     store_pending(con, "fo", [raw(-23.4, "2026-10-02", "ZORBLAX GADGETS")], "t")
     con.commit()
     out = payload(session.call("transactions_search", {"date_from": "2026-09-01", "date_to": "2026-09-30"}))

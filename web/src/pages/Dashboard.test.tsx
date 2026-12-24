@@ -31,9 +31,9 @@ describe("dashboard cash-flow card", () => {
 });
 
 it("a cash-flow month opens the transactions of that whole month", () => {
-  expect(monthTransactionsUrl("2026-02")).toBe("/transactions?date_from=2026-02-01&date_to=2026-02-28");
-  expect(monthTransactionsUrl("2024-02")).toBe("/transactions?date_from=2024-02-01&date_to=2024-02-29");
-  expect(monthTransactionsUrl("2025-12")).toBe("/transactions?date_from=2025-12-01&date_to=2025-12-31");
+  expect(monthTransactionsUrl("2026-02")).toBe("/transactions?date_from=2026-02-01&date_to=2026-02-28&date_basis=booking");
+  expect(monthTransactionsUrl("2024-02")).toBe("/transactions?date_from=2024-02-01&date_to=2024-02-29&date_basis=booking");
+  expect(monthTransactionsUrl("2025-12")).toBe("/transactions?date_from=2025-12-01&date_to=2025-12-31&date_basis=booking");
 });
 
 const nb = (s: string | null) => (s ?? "").replace(/[\u00a0\u202f]/g, " ");

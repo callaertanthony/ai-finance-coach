@@ -58,6 +58,7 @@ _FACT = re.compile(r"\bFACT (\d{2})(\d{2})(\d{2})\b")
 _FACT_MAX_DAYS = 45                      # a monthly statement, plus slack: an older 'date' is something else
 PENDING_TAG = "pending"
 _CLOSED_CARD_DAYS = 45                   # no batch for this long before a month starts: the card has stopped
+_FULL_BATCH_LINES = 3                    # late lines booked the same day that make a full statement batch
 _BATCH_MIN_LAG_DAYS = 10                 # a booked line this many days after its purchase date is a card statement batch
 
 
@@ -230,27 +231,44 @@ class Dataset:
         return got
 
     def deferred_accounts(self) -> dict:
-        """uid -> most common batch day of the month, for accounts with at least one past batch day."""
+        """uid -> most common batch day of the month, for the accounts of a deferred-debit card. One late line proves nothing
+        (an offline terminal, a toll, a foreign merchant): either most of the account's card lines are batch lines (two at
+        least), or full batches (three late lines booked the same day) came in two different months, for an account that
+        also carries an immediate-debit card or changed cards."""
         got = self._cache.get("deferred_accounts")
         if got is None:
             got = {}
+            cards: dict[str, set] = {}                       # uid -> its card lines (a split line counts once)
+            for t in self.txs:
+                if t.type == "card" or fact_date(t.desc, t.date):
+                    cards.setdefault(t.account, set()).add(t.key)
             for uid, lines in self._batch_lines().items():
-                days: dict[int, int] = {}
+                days: dict[dt.date, set] = {}                # booking day -> late lines booked on it
                 for t in lines:
-                    days[t.date.day] = days.get(t.date.day, 0) + 1
-                got[uid] = min(days, key=lambda k: (-days[k], k))
+                    days.setdefault(t.date, set()).add(t.key)
+                late = set().union(*days.values())
+                full = {month_key(x) for x, keys in days.items() if len(keys) >= _FULL_BATCH_LINES}
+                if not (len(late) >= 2 and 2 * len(late) > len(cards[uid]) or len(full) >= 2):
+                    continue
+                per: dict[int, int] = {}
+                for x, keys in days.items():
+                    per[x.day] = per.get(x.day, 0) + len(keys)
+                got[uid] = min(per, key=lambda k: (-per[k], k))
             self._cache["deferred_accounts"] = got
         return got
 
     def spend_ready(self, month: str) -> bool:
-        """True when every deferred account has a booked batch line in the month after `month` (or none is deferred).
-        A deferred account whose last batch is more than 45 days before that next month starts is a stopped card: it
-        is ignored, so it does not hold every later month back."""
+        """True when the purchases of `month` are all known: every deferred account has booked a batch in the next month or
+        later (a month without a batch of its own, before the first one or between two, had no purchase to wait for). A
+        deferred account whose last batch is more than 45 days before that next month starts is a stopped card: it is
+        ignored, so it does not hold every later month back."""
         nxt = add_months_key(month, 1)
         start = dt.date.fromisoformat(nxt + "-01")
-        lines = self._batch_lines()
-        return all(any(t.month == nxt for t in lines[uid]) for uid in self.deferred_accounts()
-                   if (start - max(t.date for t in lines[uid])).days <= _CLOSED_CARD_DAYS)
+        last = self._cache.get("last_batch")
+        if last is None:
+            lines = self._batch_lines()
+            last = self._cache["last_batch"] = [max(t.date for t in lines[uid]) for uid in self.deferred_accounts()]
+        return all(month_key(x) >= nxt or (start - x).days > _CLOSED_CARD_DAYS for x in last)
 
     # -- scope helpers
     def accounts_in(self, scope: Optional[Scope] = None) -> list:
@@ -280,8 +298,11 @@ class Dataset:
         owned = {u for u, a in self.accounts.items() if people is not None and people.resolve(a.owner) == member}
         keep = owned | {t.account for t in txs}
         accounts = {u: a for u, a in self.accounts.items() if u in keep}
+        # which cards are deferred is a fact of the account, not of the few lines one person has on it
+        cache = {"deferred_accounts": {u: x for u, x in self.deferred_accounts().items() if u in accounts},
+                 "batch_lines": {u: x for u, x in self._batch_lines().items() if u in accounts}}
         view = dc.replace(self, accounts=accounts, txs=txs, pending=pending, coverage=self.coverage.subset(accounts), member=member,
-                          balances={u: b for u, b in self.balances.items() if u in owned}, owned=frozenset(owned), _cache={})
+                          balances={u: b for u, b in self.balances.items() if u in owned}, owned=frozenset(owned), _cache=cache)
         self._cache[key] = view
         return view
 
@@ -459,8 +480,10 @@ def load_dataset(con, memory_dir=None, *, today: Optional[dt.date] = None, setti
     ds = Dataset(today, settings, accounts, txs, CoverageModel(accounts, stats, last_sync, today),
                  memory, load_balances(con, accounts, today), meta,
                  consents, sorted(foreign), stored, decisions, last_sync, stats, dismissed_series=dismissed)
-    currencies = {k: c for k, c in con.execute("SELECT tx_key, currency FROM pending_card_purchases")}
-    ds.pending = _load_pending(con, ds, attributor, memory_dir, rules, annotations, currencies, ds.foreign)
+    from coach.classify.pending import has_pending_table
+    if has_pending_table(con):                             # table absent (migration pending): no pending purchase
+        currencies = {k: c for k, c in con.execute("SELECT tx_key, currency FROM pending_card_purchases")}
+        ds.pending = _load_pending(con, ds, attributor, memory_dir, rules, annotations, currencies, ds.foreign)
     return ds
 
 

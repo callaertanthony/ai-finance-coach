@@ -67,8 +67,10 @@ def correct_merchant(con, key: str, category: str, name: str | None = None, exac
 
 def tx_exists(con, tx_key: str) -> bool:
     """A booked transaction, or a card purchase the bank has not debited yet (``pending_card_purchases``)."""
-    return con.execute("SELECT 1 FROM transactions WHERE tx_key=? UNION ALL "
-                       "SELECT 1 FROM pending_card_purchases WHERE tx_key=?", (tx_key, tx_key)).fetchone() is not None
+    from coach.classify.pending import has_pending_table
+    if con.execute("SELECT 1 FROM transactions WHERE tx_key=?", (tx_key,)).fetchone():
+        return True
+    return has_pending_table(con) and con.execute("SELECT 1 FROM pending_card_purchases WHERE tx_key=?", (tx_key,)).fetchone() is not None
 
 
 def set_override(con, tx_key: str, category: str, note: str | None = None, commit: bool = True) -> None:

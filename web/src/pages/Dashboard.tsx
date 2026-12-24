@@ -166,11 +166,11 @@ function SavingsCard() {
 }
 
 // "all" asks for 50 years: the server lists no month before the first data, so it means "since the beginning".
-/** "2026-02" -> the Transactions page filtered to that month (booking dates, as the cash-flow chart counts them). */
+/** "2026-02" -> the Transactions page filtered to that month (by booking date, as the cash-flow chart counts them). */
 export const monthTransactionsUrl = (m: string) => {
   const [y, mo] = m.split("-").map(Number);
   const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-  return `/transactions?date_from=${m}-01&date_to=${m}-${String(last).padStart(2, "0")}`;
+  return `/transactions?date_from=${m}-01&date_to=${m}-${String(last).padStart(2, "0")}&date_basis=booking`;
 };
 
 const CASHFLOW_RANGES = { "6": 6, "12": 12, "24": 24, all: 600 } as const;

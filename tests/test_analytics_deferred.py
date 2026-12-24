@@ -24,7 +24,7 @@ def test_immediate_debit_account_is_not_deferred():
 
 
 def test_spend_ready_waits_for_next_batch():
-    ds = make_ds([tx("2026-10-04", -10, desc="CB X FACT 150926")], today=D("2026-11-02"))
+    ds = make_ds([tx("2026-10-04", -10, desc="CB X FACT 150926"), tx("2026-10-04", -8, desc="CB Z FACT 200926")], today=D("2026-11-02"))
     assert ds.spend_ready("2026-09") and not ds.spend_ready("2026-10")
 
 
@@ -135,7 +135,7 @@ def test_monthly_review_and_year_review_by_purchase_month():
     from coach.skills.review import monthly_review
     r = monthly_review(_deferred_ds(), "2026-10")
     row = next(m for m in r["movers"] if m["category"] == "food.groceries")
-    assert row["spent"] == "70.00" and row["usual"] == "20.00"   # August: no batch in September, not ready
+    assert row["spent"] == "70.00" and row["usual"] == "10.00"   # 0 in August (before the first batch: nothing to wait for), 20 in September
     ds = make_ds([tx("2026-01-04", -25, desc="CB SHOP FACT 281225"), tx("2026-01-04", -5, desc="CB SHOP FACT 101225")],
                  today=D("2026-02-10"), history={"a": ("2025-11-01", "2026-02-10")})
     y25, y26 = year_review(ds, 2025), year_review(ds, 2026)
@@ -216,8 +216,8 @@ def test_explain_spike_by_purchase_month():
     from coach.skills.review import explain_spike
     ds = _deferred_ds()
     oct_ = explain_spike(ds, category="food.groceries", month="2026-10")
-    assert oct_["totals"]["spent"] == "70.00" and oct_["totals"]["usual_ex_one_offs"] == "20.00"
-    assert oct_["totals"]["baseline_months"] == 1                          # September; August has no batch after it
+    assert oct_["totals"]["spent"] == "70.00" and oct_["totals"]["usual_ex_one_offs"] == "10.00"
+    assert oct_["totals"]["baseline_months"] == 2                          # August (no purchase) and September
     assert explain_spike(ds, category="food.groceries", month="2026-11")["totals"]["spent"] == "12.00"
 
 
@@ -246,18 +246,18 @@ def test_spend_ready_ignores_a_stopped_card():
 
 
 # ---------------------------------------------------------------- usual at this day, deferred-card summary
-# `_deferred_ds`: household months are September (20 on the 15th) and October (40 on the 15th, 30 on the 30th).
+# `_deferred_ds`: household months are August (no purchase), September (20 on the 15th) and October (40 on the 15th, 30 on the 30th).
 
 def test_usual_to_date_household_and_category():
     from coach.analytics.deferred import usual_to_date
     extra = [tx("2026-10-04", -8, "leisure.other", desc="CB FUN FACT 031026"),
              tx("2026-11-04", -100, "food.groceries", tags=("one_off",), desc="CB BIG FACT 151026")]
     ds = _deferred_ds(extra=extra)
-    assert usual_to_date(ds, None, 10) == 400                         # only the 3 Oct purchase: 8 / 2 months
-    assert usual_to_date(ds, None, 15) == (2000 + 4000 + 800) // 2    # one-off left out, 30 Oct beyond the day
-    assert usual_to_date(ds, None, 31) == (2000 + 4000 + 3000 + 800) // 2
-    assert usual_to_date(ds, None, 15, "food.groceries") == 3000
-    assert usual_to_date(ds, None, 15, "leisure.other") == 400
+    assert usual_to_date(ds, None, 10) == 267                         # only the 3 Oct purchase: 8 / 3 months
+    assert usual_to_date(ds, None, 15) == 2267    # one-off left out, 30 Oct beyond the day
+    assert usual_to_date(ds, None, 31) == 3267
+    assert usual_to_date(ds, None, 15, "food.groceries") == 2000
+    assert usual_to_date(ds, None, 15, "leisure.other") == 267
     assert usual_to_date(make_ds([]), None, 15) is None
 
 
@@ -302,11 +302,59 @@ def test_views_expose_usual_to_date_and_deferred():
     from coach.api.views import category_overview, month_categories
     ds = _deferred_ds(today="2026-11-20", pending=[_pending("2026-11-05", -12)])
     m = month_categories(ds, None)
-    assert m["day"] == 20 and m["run_so_far"] == "12.00" and m["usual_to_date"] == "30.00"
+    assert m["day"] == 20 and m["run_so_far"] == "12.00" and m["usual_to_date"] == "20.00"
     [d] = m["deferred"]
     assert d["account"] == "Main" and d["pending_total"] == "12.00" and d["n"] == 1
     assert (d["from"], d["to"], d["next_debit"]) == ("2026-11-05", "2026-11-05", "2026-12-04")
     assert d["balance"] is None and d["left_after"] is None and d["balance_date"] is None
     o = category_overview(ds, None)
     row = _cat_row(o["categories"])
-    assert o["day"] == 20 and row["usual_to_date"] == "30.00" and row["pending"] == "12.00"
+    assert o["day"] == 20 and row["usual_to_date"] == "20.00" and row["pending"] == "12.00"
+
+
+# ---------------------------------------------------------------- an immediate-debit card with an occasional late line
+
+def _immediate(late=(), pending=()):
+    """Eight months of card lines booked two days after the purchase, plus `late` ones: (booking day, amount, 'ddmmyy')."""
+    txs = [tx(f"2026-{m:02d}-{day:02d}", -50, desc=f"CB SHOP FACT {day - 2:02d}{m:02d}26") for m in range(5, 13) for day in (3, 12, 21)]
+    txs += [tx(b, a, desc=f"CB RESTO FACT {f}") for b, a, f in late]
+    return make_ds(txs, today=D("2027-01-10"), pending=list(pending))
+
+
+def test_an_occasional_late_line_does_not_make_a_card_deferred():
+    from coach.analytics.averages import category_averages
+    from coach.analytics.deferred import deferred_summary
+    plain = _immediate()
+    months = category_averages(plain).household_months
+    assert len(months) >= 6 and plain.deferred_accounts() == {}
+    # one late line, several spread over the months, and two on the same day (a trip) stay an immediate-debit card
+    for late in ([("2026-11-20", -20, "081126")],
+                 [("2026-07-20", -20, "080726"), ("2026-09-22", -5, "050926"), ("2026-11-20", -7, "081126")],
+                 [("2026-11-20", -20, "081126"), ("2026-11-20", -9, "071126")]):
+        ds = _immediate(late, pending=[_pending("2027-01-08", -12)])
+        assert ds.deferred_accounts() == {} and deferred_summary(ds, None) == []
+        assert category_averages(ds).household_months == months
+        assert all(ds.spend_ready(m) for m in months)
+
+
+def test_a_deferred_card_next_to_an_immediate_one_on_the_same_account():
+    batches = [(f"2026-{m:02d}-28", -10 - n, f"{5 + n:02d}{m:02d}26") for m in (10, 11) for n in range(3)]
+    assert _immediate(batches[:3]).deferred_accounts() == {}                # one full batch: not a rhythm yet
+    ds = _immediate(batches)
+    assert ds.deferred_accounts() == {"a": 28}
+    assert ds.spend_ready("2026-06") and ds.spend_ready("2026-10")          # months before the first batch wait for nothing
+
+
+def test_a_month_without_a_batch_of_its_own_is_ready_once_a_later_batch_is_booked():
+    ds = make_ds([tx("2026-07-04", -10, desc="CB X FACT 150626"), tx("2026-09-04", -10, desc="CB X FACT 150826")], today=D("2026-09-20"))
+    assert ds.deferred_accounts() == {"a": 4}
+    assert ds.spend_ready("2026-07") and ds.spend_ready("2026-08") and not ds.spend_ready("2026-09")
+
+
+def test_one_persons_view_keeps_the_accounts_deferred_cards():
+    import dataclasses as dc
+    ds = _deferred_ds()
+    ds.txs = [dc.replace(t, person="adult-1" if i == 0 else "adult-2") for i, t in enumerate(ds.txs)]
+    mine = ds.member_view("adult-1")                                        # a single late line of theirs
+    assert len(mine.txs) == 1 and mine.deferred_accounts() == {"a": 4}
+    assert mine.spend_ready("2026-10") and not mine.spend_ready("2026-11")

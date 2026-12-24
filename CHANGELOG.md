@@ -34,8 +34,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
   Merging and releasing stay manual; fork pull requests are reviewed only on request (`@claude review`).
 
 ### Added: deferred-debit cards counted by purchase date
-- A card whose statement is booked as one line (an account with a booked line more than 10 days after its purchase date) is a
-  deferred-debit account. The spending views (dashboard month card, Categories, averages, budgets and projection, monthly review,
+- An account whose card lines are mostly booked more than 10 days after the purchase, or that shows full statement batches in two
+  months, is a deferred-debit account (one late line on an immediate-debit card changes nothing). The spending views (dashboard month card, Categories, averages, budgets and projection, monthly review,
   year review, anomalies' category spikes, kid budgets, transactions list, MCP tools) count its purchases on the purchase date and
   include the purchases the bank has not debited yet (debits in EUR only, never twice once booked). Cash flow, balances, forecast,
   recurring, subscriptions, loans, rental, export and per-transaction alerts keep the booking date.
@@ -48,7 +48,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
   corrections.
 - Known: the budget rollover only carries spend-ready months, so an envelope can jump on the batch day.
 - API: `month_categories` and the categories overview gain `usual_to_date`, `pending`, `day`, `run_so_far` and `deferred[]`;
-  transaction items gain `purchase_date`, `booked_date` and `pending`.
+  transaction items gain `purchase_date`, `booked_date` and `pending`; the list takes `date_basis` (a cash-flow month opens it by booking
+  date) and its totals say what is not debited yet.
 - MCP: the spending tools state in a `dates` note that spending uses the purchase date and includes card purchases not yet
   debited; `transactions_search` and `explain_transaction` both give `date` = purchase date, `purchase_date` and `booked_date`.
 

@@ -263,8 +263,8 @@ def _pending_review_rows(con, cfg, queued: set) -> list[dict]:
     the shape of the booked rows (reason ``uncategorized``), after them. A merchant already queued is not repeated: fixing
     it fixes its pending purchases too. A purchase takes the category of its merchant's booked purchases when it has one."""
     from types import SimpleNamespace as NS
-    from coach.classify.pending import UNCATEGORIZED, categorised_pending
-    if not con.execute("SELECT 1 FROM pending_card_purchases LIMIT 1").fetchone():
+    from coach.classify.pending import UNCATEGORIZED, categorised_pending, has_pending_table
+    if not has_pending_table(con) or not con.execute("SELECT 1 FROM pending_card_purchases LIMIT 1").fetchone():
         return []
     booked = [NS(date=d, key=k, amount_c=a, mkey=mk, category=c) for d, k, a, mk, c in con.execute(
         """SELECT t.booking_date, t.tx_key, t.amount, e.merchant_key, m.category FROM transactions t
