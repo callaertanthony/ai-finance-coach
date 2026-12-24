@@ -33,14 +33,19 @@ def active_session_for(con, bank: str, country: str, now=None):
     return None
 
 
-def check_single_consent(con, bank: str, country: str, replace: bool, now=None) -> None:
+def check_single_consent(con, bank: str, country: str, replace: bool, now=None) -> str | None:
+    """Session id the new consent must replace (None: no clash). A clash is refused unless `replace`, or unless the
+    existing session holds no account (the bank shared none): there is nothing to lose, the new one replaces it."""
     c = active_session_for(con, bank, country, now)
-    if c and not replace:
-        raise ConnectError(
-            f"{c.bank} ({c.country}) already has an active consent (session {c.session_id}, valid until "
-            f"{c.valid_until}). Refusing to start a second one.\n{CLASH_HELP}\n"
-            f"To renew it use `coach reconnect \"{c.bank}\"`, or pass --replace to connect again "
-            f"(the old session is retired once the new one is completed).")
+    if not c:
+        return None
+    if replace or not con.execute("SELECT 1 FROM accounts WHERE session_id=?", (c.session_id,)).fetchone():
+        return c.session_id
+    raise ConnectError(
+        f"{c.bank} ({c.country}) already has an active consent (session {c.session_id}, valid until "
+        f"{c.valid_until}). Refusing to start a second one.\n{CLASH_HELP}\n"
+        f"To renew it use `coach reconnect \"{c.bank}\"`, or pass --replace to connect again "
+        f"(the old session is retired once the new one is completed).")
 
 
 def find_session(con, target: str):
@@ -69,8 +74,9 @@ def is_expired(created_at: str | None, now: datetime | None = None) -> bool:
     return d is not None and (now or datetime.now(timezone.utc)) - d > PENDING_MAX_AGE
 
 
-def start_auth(con, client, cfg, bank: str, country: str, days: int, replaces: str | None = None):
-    redirect = cfg.require_redirect()
+def start_auth(con, client, cfg, bank: str, country: str, days: int, replaces: str | None = None,
+               redirect: str | None = None):
+    redirect = redirect or cfg.require_redirect()
     state = str(uuid.uuid4())
     valid_until = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
     res = client.call("POST", "/auth", json={
@@ -117,6 +123,10 @@ def _friendly(e: Exception) -> str:
         return ("the bank rejected the authorisation code: it is single-use and expires within minutes (or was already used). "
                 f"Run connect again: {cmd_prefix()} connect --bank <bank> --country <XX>")
     return str(e)
+
+
+NO_ACCOUNTS = ("{bank} accepted the login but shared no accounts, so nothing was added. Link your accounts to your app in "
+               "the Enable Banking control panel (or select them on the bank's consent page), then connect again.")
 
 
 def complete_auth(con, client, code: str, state: str | None = None) -> dict:
@@ -219,6 +229,8 @@ def parse_finish_arg(con, code_or_url: str) -> tuple[str, str | None]:
 
 def print_completion(info: dict, out=print) -> None:
     out(f"Session {info['session_id']} with {info['bank']} valid until {info['valid_until']}")
+    if not info["accounts"]:
+        out("warning: " + NO_ACCOUNTS.format(bank=info["bank"]))
     for a in info["accounts"]:
         extra = ""
         if a["remapped"]:
@@ -271,7 +283,11 @@ def connect_flow(con, client, cfg, bank: str, country: str, days: int, replaces:
             except Exception as e:
                 holder["error"] = _friendly(e)
                 return Outcome(True, False, "Completing the session failed; see the terminal.", 500)
-            return Outcome(True, True, f"{holder['info']['bank']} connected.")
+            bank = holder["info"]["bank"]
+            if not holder["info"]["accounts"]:
+                holder["error"] = NO_ACCOUNTS.format(bank=bank)
+                return Outcome(True, False, holder["error"], title="No accounts shared")
+            return Outcome(True, True, f"{bank} connected.")
         try:
             bind_all = container_bind_allowed(cfg)
             server = CallbackServer(redirect, handle, tls_dir=cfg.tls_dir, bind_all=bind_all,
